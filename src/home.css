@@ -1,0 +1,572 @@
+.moods,
+.mood-filter,
+.search-tools {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.moods {
+  margin: 20px 0 2px;
+}
+.moods:has([aria-pressed='true']) {
+  margin-bottom: 20px;
+}
+.moods button,
+.mood-filter button {
+  flex: 1;
+  padding: 9px 0;
+  font-size: 18px;
+  min-height: 66px;
+  border-radius: 20px;
+}
+.moods button svg {
+  width: 37px;
+  height: 37px;
+}
+.sunny {
+  color: #ef9604;
+  fill: #ffce31;
+}
+.rainy {
+  color: #41769b;
+  fill: #a9cfe3;
+}
+.moods [aria-pressed='true'] .sunny,
+.mood-filter [aria-pressed='true'] .sunny {
+  color: #ffdf44;
+}
+.moods [aria-pressed='true'] .rainy,
+.mood-filter [aria-pressed='true'] .rainy {
+  color: #fff;
+}
+.moods small {
+  display: block;
+  font-size: 13px;
+  color: inherit;
+}
+.journal-page,
+.wants-page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(16px, 2vw, 32px);
+}
+.wants-page h1 img {
+  display: none;
+}
+.log-title {
+  margin-bottom: 20px;
+}
+.log-title svg {
+  color: #27843e;
+}
+.log-layout {
+  display: grid;
+  grid-template-columns: minmax(330px, 0.9fr) minmax(0, 1.1fr);
+  gap: 26px;
+  align-items: start;
+}
+.month-view,
+.card.glass,
+.filter-sheet.glass,
+.no-results.glass {
+  border-radius: 22px;
+  background: #fff6e9;
+  border: 1px solid #edcdaf;
+  padding: 16px;
+  box-shadow: 0 3px 6px #8448231f;
+}
+.month-view .icon {
+  width: 33px;
+  height: 33px;
+}
+.dates-grid {
+  margin: 16px auto 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  text-align: center;
+}
+.dates-grid button {
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  grid-template-rows: 19px 21px;
+  padding: 4px 0;
+  background: #ffebd3;
+  border: 1px solid #f4d8bf;
+  border-radius: 11px;
+}
+.dates-grid button[aria-current] {
+  border-color: #e9603b;
+}
+.dates-grid button[aria-pressed='true'] {
+  outline: 2px solid coral;
+}
+.dates-grid button:hover {
+  background: #ffdec2;
+}
+.dates-grid button span {
+  display: flex;
+}
+.dates-grid button svg {
+  width: 18px;
+  height: 18px;
+}
+details {
+  margin: 18px 0;
+}
+summary {
+  cursor: pointer;
+  font-weight: 900;
+}
+.search-field {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 8px;
+  padding: 0 14px;
+  min-width: 0;
+}
+.search-field input,
+.result-count select {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.result-count select {
+  width: auto;
+  font-size: 14px;
+  font-weight: 800;
+}
+.mood-filter {
+  margin: 16px 0;
+  gap: 9px;
+}
+.mood-filter button {
+  min-height: 38px;
+  font-size: 15px;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+.mood-filter svg,
+.day-name svg {
+  width: 20px;
+  height: 20px;
+}
+.filter-sheet {
+  margin: 12px 0;
+}
+.form-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 15px;
+}
+.form-columns label,
+.form-columns select,
+.form-columns input {
+  font-size: 14px;
+}
+.result-count {
+  margin: 15px 0;
+  font-size: 13px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.result-count button,
+.chosen-day {
+  color: var(--accent);
+}
+.card {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin: 12px 0;
+}
+.card h3,
+.excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card h3 {
+  margin: 10px 0;
+  font-size: 19px;
+}
+.excerpt {
+  font-size: 14px;
+  margin-top: 10px;
+  font-weight: 600;
+}
+.excerpt b {
+  margin-right: 6px;
+}
+.no-results {
+  text-align: center;
+  color: var(--muted);
+  margin: 16px 0;
+  font-size: 15px;
+}
+.no-results svg {
+  margin: 10px auto 5px;
+}
+.no-results p {
+  margin-bottom: 8px;
+}
+.wants-page > p {
+  margin: 6px auto;
+}
+.together p,
+.together small,
+.achievements p,
+.together .response,
+.want-details .response {
+  color: var(--muted);
+}
+.together .controls button,
+.together button:not(.primary, .tags button, .calendar button),
+.together > svg,
+.together .pause,
+.overview strong,
+.award-info > span,
+.award h3,
+.achievements > svg,
+.medal,
+.equip,
+.sheets-panel li::marker,
+.want-summary small:first-child,
+.want-empty svg,
+.legend small:first-child {
+  color: var(--accent);
+}
+.award {
+  border-color: var(--line);
+}
+.award h3 {
+  font-family: inherit;
+}
+.medal,
+.equip,
+.sheet-state,
+.switcher,
+.want-tools .switcher,
+.forecast-grid > div {
+  background: #f9dcc5;
+  border-color: #edcba8;
+}
+.together .switcher button[aria-pressed='true'],
+.want-tools .switcher button[aria-pressed='true'],
+.equip[aria-pressed='true'] {
+  background: #fff5e7;
+  color: #502517;
+}
+.calendar button.today {
+  outline-color: coral;
+}
+.calendar button.forecast {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.together [role='alert'] {
+  color: #ac2a1c;
+}
+input.want-search.glass,
+.want-empty.glass,
+.want-card.glass {
+  background: #fff9f1;
+}
+.want-card:hover {
+  background: #fff;
+}
+.want-summary small.done,
+.sheets-panel > svg {
+  color: #34814f;
+}
+.want-search::placeholder,
+.together input::placeholder {
+  color: #976f60;
+}
+@media (max-width: 920px) {
+  nav {
+    gap: 1px;
+    padding: 0 6px;
+  }
+  nav button {
+    padding: 0 0.55em;
+  }
+  header svg {
+    width: 1.22em;
+    height: 1.22em;
+  }
+  .log-layout {
+    gap: 15px;
+  }
+}
+@media (max-width: 800px) {
+  .log-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .journal-page {
+    max-width: 535px;
+  }
+  .month-view {
+    padding: 12px;
+  }
+  .mood-filter {
+    gap: 6px;
+  }
+  .mood-filter button {
+    font-size: 14px;
+    padding: 6px;
+  }
+  .log-title .pill {
+    font-size: 14px;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  :root {
+    --head: calc(120px + env(safe-area-inset-top));
+  }
+  header {
+    top: calc(13px + env(safe-area-inset-top));
+  }
+  nav {
+    top: 56px;
+    width: 100%;
+    justify-content: space-around;
+  }
+  nav button {
+    font-size: 14px;
+    gap: 0.29em;
+    padding: 0 0.5em;
+  }
+  .tools {
+    gap: 10px;
+  }
+  .lighting,
+  .progress {
+    position: absolute;
+    bottom: 70px;
+  }
+  .lighting {
+    right: 0;
+  }
+  footer .primary {
+    min-height: 54px;
+    min-width: min(330px, 90vw);
+    font-size: 20px;
+  }
+  footer {
+    bottom: calc(3dvh + env(safe-area-inset-bottom));
+    min-height: 54px;
+  }
+  .reading main {
+    padding-bottom: calc(102px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 560px) {
+  .sheet {
+    padding: 23px 17px;
+  }
+  .sheet h2:not(.detail h2) {
+    font-size: clamp(20px, 5.7vw, 27px);
+    padding-right: 21px;
+  }
+  .close {
+    height: 30px;
+    width: 30px;
+    top: 12px;
+    right: 10px;
+  }
+  .moods button {
+    font-size: 16px;
+  }
+  .moods button svg {
+    width: 29px;
+    height: 29px;
+  }
+  .dates-grid {
+    gap: 3px;
+  }
+  .dates-grid button {
+    grid-template-rows: 16px 18px;
+  }
+  .dates-grid button svg {
+    width: 15px;
+    height: 15px;
+  }
+  .search-tools .pill {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .search-tools {
+    gap: 7px;
+  }
+  .results .mood-filter button {
+    font-size: 13px;
+  }
+  .results .mood-filter svg {
+    width: 15px;
+  }
+  .mood-filter button:first-child {
+    flex: 0.55;
+  }
+  .form-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 380px) {
+  nav button svg {
+    display: none;
+  }
+  nav button:last-child svg {
+    display: block;
+  }
+  .journal-page {
+    padding: 12px;
+  }
+  .mood-filter button {
+    padding: 5px;
+    font-size: 13px;
+  }
+  .log-title h1 {
+    font-size: 26px;
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  :root {
+    --size: 36px;
+  }
+  header,
+  footer {
+    font-size: 13px;
+  }
+  nav button {
+    padding: 0 0.45em;
+  }
+  footer .primary {
+    font-size: 15px;
+  }
+}
+@media (orientation: landscape) and (max-width: 760px) {
+  nav button:not(:last-child) svg {
+    display: none;
+  }
+  header .brand {
+    font-size: 1.1em;
+    padding: 0 0.6em;
+  }
+}
+@media (orientation: landscape) and (max-width: 625px) {
+  header .brand {
+    display: none;
+  }
+  nav {
+    left: 0;
+    translate: 0;
+  }
+  .tools {
+    margin-left: auto;
+  }
+  .progress img {
+    display: none;
+  }
+  .progress {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+}
+/* The last two prompts form a pair on wider screens. */
+@media (min-width: 560px) {
+  form:has(.moods) fieldset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  form:has(.moods) fieldset > div:nth-child(-n + 3) {
+    grid-column: 1/-1;
+  }
+  form:has(.moods) fieldset > div:nth-child(n + 4) label {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+  }
+  form:has(.moods) fieldset > div:nth-child(n + 4) textarea {
+    min-height: 80px;
+  }
+}
+header button,
+footer button,
+h1,
+h2,
+h3,
+.primary,
+nav button[aria-current] {
+  font-weight: 900;
+}
+@media (min-width: 921px) {
+  nav {
+    gap: 0.35em;
+  }
+  header nav button {
+    padding-inline: 0.72em;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  header nav button {
+    padding-inline: 0.39em;
+  }
+  header nav {
+    gap: 0;
+  }
+}
+@media (max-width: 350px) {
+  header nav button {
+    font-size: 13px;
+  }
+  header .brand {
+    font-size: 18px;
+  }
+}
+
+.log-title h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.log-title h1 svg {
+  width: 0.95em;
+  height: 0.95em;
+  color: inherit;
+}
+@media (max-width: 380px) {
+  .log-title h1 svg {
+    display: none;
+  }
+}
+.award-toast {
+  max-width: 92vw;
+  white-space: normal;
+  text-align: center;
+}
+.skip-animation {
+  position: absolute;
+  z-index: 7;
+  right: var(--edge);
+  bottom: calc(var(--size) + 4dvh + env(safe-area-inset-bottom));
+  padding: 0.68em 1em;
+  font-size: clamp(14px, 1.12vw, 19px);
+  gap: 0.45em;
+  font-weight: 800;
+}
+@media (max-width: 660px) {
+  .skip-animation {
+    bottom: calc(var(--size) * 2 + 6dvh + env(safe-area-inset-bottom));
+  }
+}

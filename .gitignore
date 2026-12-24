@@ -1,0 +1,28 @@
+node_modules
+dist
+.env*
+.vercel
+.sorries
+.DS_Store
+integration/*.local.json
+# API keys and environment variables
+.env
+.env.*
+!.env.example
+
+# Node.js / npm
+node_modules/
+npm-debug.log*
+
+# Build files
+dist/
+build/
+.next/
+coverage/
+
+# System files
+.DS_Store
+
+# Secrets and certificates
+*.pem
+*.key

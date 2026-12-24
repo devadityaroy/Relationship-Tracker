@@ -1,0 +1,5 @@
+.sorries
+.env*
+node_modules
+dist
+integration/*.local.json
