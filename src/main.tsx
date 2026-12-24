@@ -1,5 +1,3 @@
-import { useSheetSync } from './sheets'
-import { SheetsButton, SheetsPanel } from './SheetsPanel'
 import { Room, type Light } from './Room'
 import { capacity, plantsAfter } from './days'
 import { CyclePanel, Wants, WantForm } from './Together'
@@ -30,7 +28,6 @@ import { Journal, ReflectionForm, Detail } from './Journal'
 import './styles.css'
 import './achievements.css'
 import './together.css'
-import './sheets.css'
 import './home.css'
 
 function Dialog({
@@ -83,10 +80,11 @@ function Invite() {
   return (
     <div className="invite">
       <img src="/home/heart.webp" width="58" alt="" />
-      <h2>Invite your partner</h2>
+      <h2>Sync devices</h2>
       <p>
-        Send this link privately. Opening it connects your partner to this home and syncs your
-        journal, wants and shared period tracker in real time.
+        Open this private link once on each device, or share it with your partner. Logs, wants
+        and cycle dates sync automatically. Opening the regular site on a new device starts a
+        separate home.
       </p>
       <input
         aria-label="Private invite link"
@@ -124,16 +122,15 @@ function Invite() {
 
 type Panel =
   | { kind: 'Add a want'; suggestion?: string; editing?: Want }
-  | { kind: 'Period tracker' | 'Google Sheets' }
+  | { kind: 'Period tracker' }
   | {
       kind:
-        'Achievements' | 'Room lighting' | 'Our growth' | 'Invite partner' | 'What happened today?'
+        'Achievements' | 'Room lighting' | 'Our growth' | 'Invite partner' | 'Log a day'
     }
   | { kind: 'Edit entry' | 'Entry details'; entry: Reflection }
 
 function App() {
-  const { entries, issue, periods, progress, wants, menstrual, sheets, revision } = useTree()
-  const sync = useSheetSync(sheets, entries, revision, !issue)
+  const { entries, issue, periods, progress, wants, menstrual } = useTree()
   const [motion, setMotion] = useState(() =>
     localStorage.getItem('sorries.motion')
       ? localStorage.getItem('sorries.motion') === 'true'
@@ -172,7 +169,7 @@ function App() {
   }, [watching])
   const [panel, setPanel] = useState<Panel | null>(null)
   const close = () => setPanel(null)
-  const add = () => setPanel({ kind: 'What happened today?' })
+  const add = () => setPanel({ kind: 'Log a day' })
   const show = (entry: Reflection) => setPanel({ kind: 'Entry details', entry })
   useEffect(() => {
     const tick = () => setNow(Date.now())
@@ -201,7 +198,7 @@ function App() {
       <Room
         count={count}
         entries={entries}
-        loaded={revision >= 0}
+        loaded={progress !== null}
         motion={motion}
         paused={journal || !!panel}
         night={night}
@@ -270,7 +267,7 @@ function App() {
             />
           ) : (
             <Journal
-              sheets={<SheetsButton sync={sync} open={() => setPanel({ kind: 'Google Sheets' })} />}
+              connect={() => setPanel({ kind: 'Invite partner' })}
               entries={entries}
               show={show}
               periods={periods}
@@ -314,7 +311,7 @@ function App() {
           </button>
         ) : (
           <button className="primary" onClick={add}>
-            <Plus /> What happened today?
+            <Plus /> Log a day
           </button>
         )}
         {!journal && (
@@ -329,9 +326,7 @@ function App() {
       </footer>
       {panel && (
         <Dialog key={panel.kind} label={panel.kind} close={close}>
-          {panel.kind === 'Google Sheets' ? (
-            <SheetsPanel sync={sync} />
-          ) : panel.kind === 'Add a want' ? (
+          {panel.kind === 'Add a want' ? (
             <WantForm
               editing={panel.editing}
               suggestion={panel.suggestion}
@@ -425,7 +420,7 @@ function App() {
             <ReflectionForm
               existing={panel.kind === 'Edit entry' ? panel.entry : undefined}
               done={(entry) => {
-                if (panel.kind === 'What happened today?') {
+                if (panel.kind === 'Log a day') {
                   setLimitMessage(
                     entry.mood === 'happy' && count === capacity
                       ? 'Day saved. All 16 plants are here.'

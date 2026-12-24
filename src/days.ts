@@ -36,20 +36,3 @@ export const happyTags = [
   'Other',
 ]
 export const categories = [...new Set([...happyTags, ...badTags])]
-
-// Column G stays compatible with the existing six-field Sheets protocol.
-export function sheetTags(mood: Mood | undefined, tags: string[]) {
-  return [moodName(mood), ...tags].join(', ')
-}
-export function readTags(labels: string, prior: Mood = 'bad') {
-  const parts = labels
-    .split(',')
-    .map((t) => t.trim())
-    .filter(Boolean)
-  const moods: string[] = parts.filter((t) => t === 'Happy day' || t === 'Bad day')
-  const tags = parts.filter((t) => !moods.includes(t))
-  if (moods.length > 1 || tags.some((t) => !categories.includes(t)))
-    throw Error('Use one day type and the tags shown in the app, separated by commas.')
-  const mood: Mood = !moods.length ? prior : moods[0] === 'Happy day' ? 'happy' : 'bad'
-  return { mood, tags }
-}

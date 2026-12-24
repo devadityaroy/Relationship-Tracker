@@ -1,10 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
-import { plantsAfter, readTags, sheetTags } from '../src/days.ts'
+import { plantsAfter } from '../src/days.ts'
 import { filters, filterEntries } from '../src/filters.ts'
 import { layout, visit } from '../src/pose.ts'
-import { createSheet, key } from './sheet-fixture.mjs'
 
 test('The garden starts full, clips each event and replays edits and deletions', () => {
   const good = { mood: 'happy' },
@@ -50,22 +48,14 @@ test('Both mood filters combine with IST dates, legacy entries and search', () =
   assert.deepEqual(filterEntries(entries, { ...query, text: 'happy day' }), [happy])
 })
 
-test('Setup targets the requested file and round trips moods in column G', () => {
-  const s = createSheet()
-  assert.equal(s.post({ action: 'probe' }).file, '1UmZnC9Lr4xcsErcgJSPB-in3Jf2AFCrrCIVDF4Ua7mM')
-  assert.ok(s.post({ action: 'connect', key }).ok)
-  assert.equal(s.rows[0][6], 'Day type and tags')
-  const log = {
-    id: randomUUID(),
-    time: '1 Jan',
-    version: 1,
-    fields: ['', '', '', '', '', sheetTags('happy', ['Laughter'])],
-  }
-  assert.ok(s.sync(1, [log]).ok)
-  assert.equal(s.rows[1][6], 'Happy day, Laughter')
-  s.rows[1][6] = 'Bad day, Stress'
-  const patch = s.sync(1, [log]).incoming[0]
-  assert.deepEqual(readTags(patch.fields[5]), { mood: 'bad', tags: ['Stress'] })
-  assert.deepEqual(readTags('Trust'), { mood: 'bad', tags: ['Trust'] })
-  assert.throws(() => readTags('Happy day, Bad day'))
+test('Backdated logs sort and filter by selected day while older logs use IST save time', () => {
+  const first = { date: '2026-01-01T18:30Z', tags: [] }
+  const second = { ...first, logDay: '2025-12-31' }
+  const logs = [first, second]
+  assert.deepEqual(filterEntries(logs, filters()), [first, second])
+  assert.deepEqual(filterEntries(logs, { ...filters(), sort: 'Oldest first' }), [second, first])
+  assert.deepEqual(filterEntries(logs, { ...filters(), to: '2026-01-01', text: '31 Dec' }), [second])
+  assert.deepEqual(logs, [first, second])
+  second.logDay = '2026-01-02'
+  assert.deepEqual(filterEntries(logs, { ...filters(), from: '2026-01-02' }), [second, first])
 })

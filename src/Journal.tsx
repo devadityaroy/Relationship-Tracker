@@ -1,6 +1,7 @@
 import { useState, useEffect, type FormEvent } from 'react'
 import {
   ArrowLeft,
+  Link2,
   Check,
   Clock3,
   Flower2,
@@ -17,7 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { blank, save, getPhoto, type Period, type Reflection } from './store'
-import { categories, fields, filters, filterEntries, shortDate, istDate } from './filters'
+import { categories, fields, filters, filterEntries, shortDate, istDate, entryDay } from './filters'
 import { moodName, happyTags, badTags, type Mood } from './days'
 
 const times = [
@@ -48,7 +49,7 @@ function MoodIcon({ mood }: { mood?: Mood }) {
   )
 }
 const questions = [
-  ['reason', 'What felt hard today?', 'What happened between you or around you?'],
+  ['reason', 'What felt hard?', 'What happened between you or around you?'],
   ['cause', 'What was underneath it?', 'What did each of us feel or need?'],
   ['duration', 'Time to resolve', 'Select a time'],
   ['repair', 'What helped?', 'What calmed things down or helped us resolve it?'],
@@ -96,6 +97,8 @@ export function ReflectionForm({
   const [draft, setDraft] = useState<Reflection>(() =>
     existing ? { ...existing, mood: existing.mood ?? 'bad' } : blank(),
   )
+  const [day, setDay] = useState(() => entryDay(draft))
+  const today = istDate(new Date().toISOString())
   const happy = draft.mood === 'happy'
   const choices = happy ? happyTags : badTags
   const [error, setError] = useState('')
@@ -105,8 +108,9 @@ export function ReflectionForm({
     if (pending || !draft.mood) return
     setPending(true)
     try {
-      await save(draft)
-      done(draft)
+      const entry = { ...draft, logDay: day }
+      await save(entry)
+      done(entry)
     } catch (err) {
       setError((err as Error).message)
       setPending(false)
@@ -114,7 +118,18 @@ export function ReflectionForm({
   }
   return (
     <form onSubmit={submit}>
-      <h2>{existing ? 'Edit entry' : 'What happened today?'}</h2>
+      <h2>{existing ? 'Edit entry' : 'Log a day'}</h2>
+      <label>
+        Entry date (IST)
+        <input
+          type="date"
+          required
+          max={today}
+          value={day}
+          disabled={pending}
+          onChange={(event) => setDay(event.target.value)}
+        />
+      </label>
       <div className="moods">
         {(['happy', 'bad'] as const).map((mood) => (
           <button
@@ -193,7 +208,7 @@ export function ReflectionForm({
   )
 }
 
-const date = (entry: Reflection) => shortDate(entry.date)
+const date = (entry: Reflection) => shortDate(entryDay(entry))
 function Duration({ time, mood }: { time: string; mood?: Mood }) {
   return (
     time && (
@@ -250,7 +265,7 @@ function Month({
     new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + offset, n))
   const days = new Map<string, Set<Mood>>()
   for (const entry of entries) {
-    const key = istDate(entry.date)
+    const key = entryDay(entry)
     if (!days.has(key)) days.set(key, new Set())
     days.get(key)!.add(entry.mood ?? 'bad')
   }
@@ -484,14 +499,14 @@ function LogSearch({
 }
 
 export function Journal({
-  sheets,
+  connect,
   entries,
   periods,
   show,
 }: {
   entries: Reflection[]
   periods: Period[]
-  sheets: React.ReactNode
+  connect: () => void
   show: (r: Reflection) => void
 }) {
   return (
@@ -501,7 +516,10 @@ export function Journal({
           <BookOpen aria-hidden />
           Our days
         </h1>
-        {sheets}
+        <button className="pill glass" onClick={connect}>
+          <Link2 size={17} aria-hidden />
+          Sync devices
+        </button>
       </div>
       <LogSearch entries={entries} periods={periods} show={show} />
     </section>

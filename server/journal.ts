@@ -18,8 +18,7 @@ const schema = `CREATE TABLE IF NOT EXISTS sorries_reflections (
 
 const sharedSchema = schema.replace('sorries_reflections', 'sorries_shared')
 
-// A complete snapshot gets a monotonic revision so an older browser cannot
-// push a stale copy to Google Sheets, even after deletion of the final row.
+// Snapshot revisions keep increasing even after the last journal entry is deleted.
 const revisionSchema = `CREATE TABLE IF NOT EXISTS sorries_revisions (
  tree char(64) PRIMARY KEY, revision integer NOT NULL
 )`

@@ -238,7 +238,6 @@ summary {
 .achievements > svg,
 .medal,
 .equip,
-.sheets-panel li::marker,
 .want-summary small:first-child,
 .want-empty svg,
 .legend small:first-child {
@@ -252,7 +251,6 @@ summary {
 }
 .medal,
 .equip,
-.sheet-state,
 .switcher,
 .want-tools .switcher,
 .forecast-grid > div {
@@ -283,8 +281,7 @@ input.want-search.glass,
 .want-card:hover {
   background: #fff;
 }
-.want-summary small.done,
-.sheets-panel > svg {
+.want-summary small.done {
   color: #34814f;
 }
 .want-search::placeholder,

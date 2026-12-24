@@ -3,7 +3,6 @@ import type { ProgressRecord } from './rewards'
 import { useEffect, useState } from 'react'
 
 type Item = { id: string; version: number; date: string }
-export type SheetsLink = Item & { type: 'sheets'; deployment: string }
 export type PeriodLog = Item & { type: 'period'; start: string; end: string; usual?: number }
 export type Want = Item & {
   type: 'want'
@@ -15,6 +14,7 @@ export type Want = Item & {
   pause?: number
 }
 export type Reflection = {
+  logDay?: string
   mood?: import('./days').Mood
   id: string
   version: number
@@ -76,15 +76,6 @@ try {
 export const inviteUrl = location.origin + location.pathname + '#' + secret
 export const deviceKey = 'roys.' + secret.slice(0, 16)
 const raw = Uint8Array.from(secret.match(/../g)!, (h) => parseInt(h, 16))
-// Separate capability for the sheet. Neither the invite nor the database
-// bearer token goes to Google. The installation script embeds only a verifier.
-export async function sheetCredentials() {
-  const key = hex(
-    new Uint8Array(await crypto.subtle.digest('SHA-256', encode.encode('roys/sheet/v1/' + secret))),
-  )
-  const verifier = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encode.encode(key))))
-  return { key, verifier }
-}
 const aes = crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt'])
 const auth = crypto.subtle
   .digest('SHA-256', raw)
@@ -92,7 +83,7 @@ const auth = crypto.subtle
 
 // Only the browser receives the invite fragment. The API sees a distinct
 // lookup token and an authenticated, encrypted payload for each reflection.
-async function encrypt(entry: Reflection | Want | PeriodLog | SheetsLink) {
+async function encrypt(entry: Reflection | Want | PeriodLog) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const data = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: encode.encode(entry.id) },
@@ -110,7 +101,7 @@ async function decrypt<T extends Item>({ id, version, payload, created }: Row): 
   )
   return { ...JSON.parse(decode.decode(data)), id, version, date: created }
 }
-export async function save(entry: Reflection | Want | PeriodLog | SheetsLink, remove = false) {
+export async function save(entry: Reflection | Want | PeriodLog, remove = false) {
   const response = await fetch('/api/tree', {
     method: 'POST',
     headers: { ...(await auth), 'Content-Type': 'application/json' },
@@ -134,14 +125,22 @@ export async function getPhoto(end: number, signal: AbortSignal) {
   return response.blob()
 }
 export function useTree() {
-  const [revision, setRevision] = useState(-1)
-  const [shared, setShared] = useState<(Want | PeriodLog | SheetsLink)[]>([])
+  const [shared, setShared] = useState<(Want | PeriodLog)[]>([])
   const [entries, setEntries] = useState<Reflection[]>([])
   const [progress, setProgress] = useState<ProgressRecord | null>(null)
   const [periods, setPeriods] = useState<Period[]>([])
   const [cycle, setCycle] = useState({ previous: 0, renewal: 0 })
   const [issue, setIssue] = useState('')
+  // Let the database sleep when all devices are idle. Reopening a tab
+  // starts a fresh snapshot before listening for further changes.
+  const [visible, setVisible] = useState(!document.hidden)
   useEffect(() => {
+    const update = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+  useEffect(() => {
+    if (!visible) return
     const controller = new AbortController()
     const { signal } = controller
     let timer: number
@@ -172,19 +171,17 @@ export function useTree() {
             const {
               rows,
               shared = [],
-              revision = -1,
               periods: album,
               progress: stats,
             }: {
               rows: Row[]
-              revision?: number
               shared?: Row[]
               periods: Period[]
               progress: ProgressRecord
             } = JSON.parse(line)
             const [next, requests] = await Promise.all([
               Promise.all(rows.map(decrypt<Reflection>)),
-              Promise.all(shared.map(decrypt<Want | PeriodLog | SheetsLink>)),
+              Promise.all(shared.map(decrypt<Want | PeriodLog>)),
             ])
             if (signal.aborted) return
             setProgress({ ...stats, received: Date.now() })
@@ -195,7 +192,6 @@ export function useTree() {
                 tags: item.tags.filter((tag) => categories.includes(tag)),
               })),
             )
-            setRevision(revision)
             setShared(requests)
             setPeriods(album)
             setCycle({
@@ -218,15 +214,13 @@ export function useTree() {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [])
+  }, [visible])
   return {
     entries,
     issue,
     cycle,
     periods,
     progress,
-    revision,
-    sheets: shared.find((s) => s.type === 'sheets'),
     wants: shared.filter((s) => s.type === 'want'),
     menstrual: shared.filter((s) => s.type === 'period'),
   }

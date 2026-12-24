@@ -3,6 +3,8 @@ import type { Reflection } from './store'
 // IST is UTC+05:30 throughout the year. Date inputs use ISO days in every locale.
 export const istDate = (iso: string) =>
   new Date(Date.parse(iso) + 330 * 60000).toISOString().slice(0, 10)
+// The server timestamp remains authoritative for growth and achievements.
+export const entryDay = (entry: Reflection) => entry.logDay ?? istDate(entry.date)
 export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', {
     timeZone: 'Asia/Kolkata',
@@ -32,7 +34,7 @@ export function filterEntries(entries: Reflection[], query: ReturnType<typeof fi
   const terms = query.text.trim().toLowerCase().split(/\s+/)
   const result = entries.filter((r) => {
     if (query.mood && query.mood !== (r.mood ?? 'bad')) return false
-    const date = istDate(r.date)
+    const date = entryDay(r)
     if ((query.from && date < query.from) || (query.to && date > query.to)) return false
     if (
       query.duration === 'Not recorded'
@@ -54,11 +56,13 @@ export function filterEntries(entries: Reflection[], query: ReturnType<typeof fi
             r.lesson,
             r.duration,
             ...r.tags,
-            shortDate(r.date),
+            shortDate(date),
           ].join(' ')
         : (r[query.scope] ?? '')
     const content = body.toLowerCase()
     return terms.every((word) => content.includes(word))
   })
+  // Stable sort preserves save order within a day without mutating the shared stream.
+  result.sort((a, b) => entryDay(a).localeCompare(entryDay(b)))
   return query.sort === 'Newest first' ? result.reverse() : result
 }

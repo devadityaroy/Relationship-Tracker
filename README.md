@@ -1,6 +1,10 @@
 # The Roys
 
-A shared home and private journal for two. Open **What happened today?** and choose **Happy day** or **Bad day**. Each choice has different prompts, tags and duration options. You can save just the mood and add details later.
+A shared home and private journal for two. Open **Log a day**, choose today or an earlier date in India time, then select **Happy day** or **Bad day**. Each choice has different prompts, tags and duration options. You can save just the mood and add details later.
+
+Change the date later with **Edit entry**. The calendar, search and sorting use the selected day. Growth and achievements still use save order and time.
+
+Use **Logs → Sync devices** to copy the private link and open it once on each device. Changes sync while connected.
 
 **Logs** shows a monthly calendar in India time. Tap a date to filter the list and tap again to clear it. Both icons appear if a date contains both moods. Combine the mood filter with a search, tags, date range or duration. All selected tags have to match.
 
@@ -24,24 +28,6 @@ The server uses a [direct Postgres session](https://neon.com/docs/connect/connec
 Anyone with the invitation can read, change and remove all entries. No sign-in or recovery service is involved. Save the full link privately before clearing browser storage, switching homes or changing devices. The app remembers the most recent home. Losing both the link and all connected browser data loses access to the entries.
 
 The URL fragment carries a random 256-bit key. The browser stores it in local storage, clears the fragment from the address bar, and encrypts each log, want and period record with Web Crypto AES-GCM before sending it. The API receives a derived bearer token and ciphertext. Database metadata includes saved times, IDs and revisions. The shared achievements table keeps a lifetime log count, the start of the current quiet period and the highest completed quiet milestone, even after a card is deleted. Concurrent changes to the same card are version-checked. Deletion removes the row from the active database. Provider backups may persist.
-
-## Google Sheets
-
-The older deployment reports a different spreadsheet ID. Create a fresh deployment using the script copied from the app. Do not reuse an Apps Script project whose stored tab ID and sync history belong to a different file. If you see **Check sync**, open it and use **Set up a new deployment**. Older deployments remain separate and existing spreadsheet rows stay in place.
-
-Use one journal and database for each managed sheet. A new hostname, browser profile or localhost port gets a separate journal by default. Keep the same local address each time. A standalone localhost database does not contain your hosted records. To share the hosted records locally, use the same PostgreSQL database and the same private invitation on a trusted local instance. A verifier alone cannot transfer the journal. Never paste an invite into Apps Script.
-
-Use the same private invitation and app server on both devices. On **Logs → Google Sheets**, one person connects the [spreadsheet](https://docs.google.com/spreadsheets/d/1UmZnC9Lr4xcsErcgJSPB-in3Jf2AFCrrCIVDF4Ua7mM/edit) once. Leave **General access** set to **Restricted** and share it only with the two intended accounts. Anyone with spreadsheet access can read the journal entries in plain text. Sheet editors can also change them. The app exports only journal entries, their IDs and timestamps. It keeps Wants, Cycle and the invitation out of Sheets.
-
-1. Use **Copy setup script** in this journal. Paste the complete script into a [new standalone Apps Script project](https://script.google.com/home/projects/create), replacing the sample code. Save it. Keep the script project private. Select **doPost** in the editor and choose **Run** to authorize access without writing data.
-2. Choose **Deploy → New deployment → Web app**. Use **Execute as Me** and **Who has access → Anyone** for the [web app](https://developers.google.com/apps-script/guides/web). Review the requested permissions and authorize it with the Google account that manages the spreadsheet. The script checks the file’s sharing setting using Drive and reads and writes the dedicated **Day logs** tab using Sheets. The endpoint accepts anonymous requests but requires a separate journal-specific key for data access. The setup script contains only its verifier.
-3. Copy **Web app → URL** above the Library section. Paste the deployment URL ending in `/exec` into the panel and select **Connect and sync day logs**. Wait for **Up to date**. Keep using this deployment with the same journal and database. To update its code, use **Deploy → Manage deployments → Edit → New version** in the same project.
-
-If Google denies access, use the pencil in **Deploy → Manage deployments** and check the web app permissions. Selecting **Anyone with a Google account** blocks the browser’s sign-in-free requests. Some Workspace administrators disable **Anyone**. Keep the sheet restricted in all cases.
-
-Existing logs sync on connection. While either partner has the app open, the app sends saved changes, including deletions, and checks for changes once a minute. **Sync now** requests an immediate check. A failed sync retries when the app reconnects. Journal saves remain in the encrypted app database. **Disconnect for both** stops future sync and leaves the spreadsheet intact. Archive the deployment in Apps Script to disable its URL. Deleted rows may remain in Google’s version history.
-
-Edit columns B through G as plain text. Start column G with `Happy day` or `Bad day`, followed by comma-separated tags from the journal. A new row with no day type is imported as a bad day. To add a log, fill in those columns on a new row and leave the date and ID blank. The app records the import time. Keep the headers and IDs intact and always sort entire rows. App deletions remove the corresponding sheet row. If someone deletes a row in Sheets or both sides edit the same log, review the change in the panel before it replaces the app version.
 
 ## Our plants
 
