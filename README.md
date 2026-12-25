@@ -1,10 +1,8 @@
-<p align="center">
-  <img src="Media/annotated_image.png" alt="Earth Orbit" width="100%">
-</p>
-
 # The Roys 🌱
 
-![The Roys home screen](docs/screenshot.png)
+<p align="center">
+  <img src="Media/annotated_image.png" alt="Us" width="100%">
+</p>
 
 **A shared home and private journal for two.** Log the good days and the hard ones, share what you need from each other, and watch the plants in your living room respond.
 
