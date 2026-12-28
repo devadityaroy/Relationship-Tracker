@@ -35,11 +35,25 @@ No accounts and no sign-up. You pair two devices with one private link, and entr
 
 ### 🗓️ Cycle tracker
 
-- Record period start and optional end dates, with a calendar and history.
-- Estimates the next six starts from the median of up to six recent cycles. Until two starts are logged, it uses the usual length you enter.
+- Record period start and optional end dates, with a calendar and history. The calendar marks logged days, predicted period days, predicted starts, the fertile window and estimated ovulation. Tapping a previous day lets you edit that day’s entry.
+- Tracks the current cycle day, typical cycle length, next period (including when it is late), and the next six estimated starts with early–late windows.
+- Keeps **cycle length** (first day of one period to the first day of the next) separate from **period length** (start to end). Implausible cycle values such as a 5-day period length are rejected or ignored, and impossible gaps are not used.
+- Adapts to your cycles like Clue: predictions learn from up to the **last 12 valid cycles**, weighting recent cycles more heavily, while the displayed average, variation and period-length estimate use the **last 6**. It also predicts how many days your period usually lasts.
+- Shows cycle insights in **Analysis**: average cycle, variation, regularity (regular to highly variable), a bar chart of recent cycles, and how the prediction was learned. Until two starts are logged, it uses your usual cycle length; if none is set, it shows a clearly labelled 28-day default instead of inventing a cycle.
+- Hide any atypical cycle from predictions without deleting it, and turn the fertile-window/ovulation estimate on or off.
 - **Ask for a little care** drafts a want for you to review before sharing.
 
-> Estimates are not medical advice. Do not use them for contraception.
+> Estimates are not medical advice. Fertile-window and ovulation dates are rough estimates, not birth control. Do not use them for contraception.
+
+### 📱 Install as an app & notifications
+
+- Save the page to your Home Screen or install it as an app (PWA). It opens in standalone mode with its own icon.
+- Tap **Enable notifications** in the Period tracker or **Sync devices** panel, then **Send test**. You can turn them off again anytime.
+- Every subscribed phone gets a notification for every app change: new or edited journal logs, wants added, edited, replied to, completed, reopened or removed, and period entries added, edited, hidden or removed. The notification is delivered by the server before the save finishes, so it works while the app is closed on Vercel’s serverless runtime too.
+- On iPhone, notifications need **iOS 16.4+** and the app must be opened from the Home Screen icon. If you open the site in Safari, the app explains this and blocks enabling until it is installed.
+- To move an existing setup onto a new Home Screen icon, open **Sync devices → Have a link from another device?** and paste the private link.
+- Notification keys (VAPID) are generated automatically and stored in the database, so no extra setup is required. You can also supply your own keys with environment variables.
+- Push delivery from a Vercel deployment needs HTTPS (Vercel provides it), the service worker at `/sw.js`, and a direct Postgres connection. If **Send test** reports that delivery failed, check the Vercel function logs for the `Push failed` status code and confirm notifications are allowed for the installed app.
 
 ### 🏆 Achievements
 
@@ -117,17 +131,22 @@ Open the localhost URL that Vite prints. No database setup is needed: data is st
 | Variable | Needed | Description |
 | --- | --- | --- |
 | `DATABASE_URL_UNPOOLED` | In production | Direct (non-pooled) PostgreSQL connection string |
+| `VAPID_PUBLIC_KEY` | Optional | Web Push public key (otherwise generated and stored in Postgres) |
+| `VAPID_PRIVATE_KEY` | Optional | Web Push private key (set together with the public key) |
+| `VAPID_SUBJECT` | Optional | Contact URL or `mailto:` address sent with push requests; defaults to the Vercel deployment URL, then `mailto:admin@theroys.app` |
 
-Locally this is optional. To use your own PostgreSQL server, export it in your shell before `npm run dev`. The deployed function also accepts `POSTGRES_URL_NON_POOLING` or `DATABASE_URL`, as long as the connection is direct.
+Locally `DATABASE_URL_UNPOOLED` is optional. To use your own PostgreSQL server, export it in your shell before `npm run dev`. The deployed function also accepts `POSTGRES_URL_NON_POOLING` or `DATABASE_URL`, as long as the connection is direct.
 
 ## Deploy to Vercel
 
-1. Import the repository into Vercel as a **Vite** project, keeping the default build settings.
+1. Import the repository into Vercel as a **Vite** project, keeping the default build settings. `api/tree.ts` runs as a Node.js function; `server/` and `public/sw.js` are deployed with it.
 2. Add a **Neon Postgres** database from the Vercel Marketplace.
 3. Check that `DATABASE_URL_UNPOOLED` holds the **direct** connection string. Pooled connections are rejected because live sync relies on `LISTEN`.
 4. Redeploy, open the site and send the invite link to your partner.
+5. On each phone, install the app / add it to the Home Screen, open it from the icon, then use **Enable notifications → Send test**. Lock the phone after tapping **Send test** to confirm delivery while the app is closed.
+6. Optionally set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` in Vercel Project Settings → Environment Variables. If you leave the keys unset, the first request generates a pair and stores it in Postgres; `VAPID_SUBJECT` defaults to your Vercel URL. Redeploy after changing environment variables so the function picks them up.
 
-Tables are created automatically on first use. Deploying only `dist/` will not work, because the sync API lives in `api/` and `server/`.
+Tables are created automatically on first use. Deploying only `dist/` will not work, because the sync API lives in `api/` and `server/`. Push delivery runs inside the same function call as the save (it is awaited before the response returns), so it completes even when the browser or serverless instance closes immediately afterwards.
 
 ## Privacy and security
 
@@ -136,7 +155,7 @@ Tables are created automatically on first use. Deploying only `dist/` will not w
 - There is no sign-in or recovery. If you lose the link and every connected browser's data, the entries cannot be recovered.
 - Save the link somewhere safe before clearing browser data or switching devices.
 - Visiting the site without the link on a new device starts a separate, empty home.
-- Entry contents are encrypted. Metadata is not: record IDs, timestamps, revisions, the lifetime entry count and quiet-time progress are visible to the database.
+- Entry contents are encrypted. Metadata is not: record IDs, timestamps, revisions, the lifetime entry count, quiet-time progress and push subscription endpoints are visible to the database. Notification text only says what kind of item changed, never its contents.
 - Deleted rows are removed from the active database, but provider backups may keep them.
 - Files in `public/`, including the character artwork, are visible to anyone who visits the site.
 
@@ -149,17 +168,20 @@ This is built for personal use. A public service would need account-based access
 ├── server/
 │   ├── journal.ts     # Sync API: auth, saving, live stream
 │   ├── progress.ts    # Entry count and quiet-time tracking
+│   ├── push.ts        # Web Push subscriptions and notifications
 │   └── album.ts       # Legacy tree photos
 ├── src/
 │   ├── main.tsx       # App shell and navigation
 │   ├── store.ts       # Key handling, encryption, sync
 │   ├── Journal.tsx    # Entry form, calendar, search
 │   ├── Together.tsx   # Wants and cycle tracker
+│   ├── periods.ts     # Cycle length and period estimate logic
+│   ├── notifications.tsx # Service worker and push permission UI
 │   ├── Room.tsx       # Living room and animation loop
 │   ├── stage.ts       # Three.js scene
 │   ├── routine.ts     # Plant-tending choreography
 │   └── rewards.ts     # Achievement rules
-├── public/            # Artwork
+├── public/            # Artwork, app manifest, icons and service worker
 ├── test/              # Tests
 ├── vercel.json        # Function settings and security headers
 └── vite.config.ts     # Build config and local API

@@ -13,10 +13,24 @@ import {
   Search,
   ChevronDown,
   MessageCircle,
+  Eye,
+  EyeOff,
   X,
 } from 'lucide-react'
 import { save, deviceKey, type Want, type PeriodLog } from './store'
-import { outlook, periodError } from './periods'
+import {
+  DEFAULT_CYCLE,
+  MAX_CYCLE,
+  MIN_CYCLE,
+  cycleLengthError,
+  eachDay,
+  outlook,
+  periodError,
+  periodLength,
+  type Forecast,
+  type Regularity,
+} from './periods'
+import { NotificationSettings } from './notifications'
 
 const stamp = () => ({ id: crypto.randomUUID(), date: new Date().toISOString(), version: 0 })
 const localDate = (now: number) => {
@@ -30,16 +44,45 @@ const label = (iso: string, year = false) =>
     year: year ? 'numeric' : undefined,
     timeZone: 'UTC',
   })
+const formatNumber = (value: number) =>
+  Number.isInteger(value) ? String(value) : value.toFixed(1)
+const spanLabel = (start: string, end: string, withYear = false) => {
+  if (start === end) return label(start, withYear)
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7)
+  const sameYear = start.slice(0, 4) === end.slice(0, 4)
+  const showYear = withYear || !sameYear
+  if (sameMonth) return `${Number(start.slice(8, 10))}–${label(end, showYear)}`
+  return `${label(start, !sameYear || withYear)} – ${label(end, showYear)}`
+}
+const regularityTitle: Record<Regularity, string> = {
+  learning: 'Learning',
+  regular: 'Regular',
+  'slightly-variable': 'Slightly variable',
+  variable: 'Variable',
+  'highly-variable': 'Highly variable',
+}
+const regularityNote: Record<Regularity, string> = {
+  learning: 'Add another period start',
+  regular: 'Regular cycle (7 days or less)',
+  'slightly-variable': 'Slightly variable (8–10 days)',
+  variable: 'Variable (11–14 days)',
+  'highly-variable': 'Highly variable (15+ days)',
+}
 function useChanges() {
   const [error, fail] = useState('')
   const [pending, wait] = useState(false)
   const [deleting, confirm] = useState('')
-  async function commit(entry: Want | PeriodLog, after?: () => void, remove = false) {
+  async function commit(
+    entry: Want | PeriodLog,
+    after?: () => void,
+    remove = false,
+    action?: string,
+  ) {
     if (pending) return
     wait(true)
     fail('')
     try {
-      await save(entry, remove)
+      await save(entry, remove, action)
       confirm('')
       after?.()
     } catch (e) {
@@ -114,10 +157,15 @@ export function WantForm({
       done: editing?.done ?? false,
       pause: kind === 'Take 20' ? (editing?.pause ?? Date.now() + 1200000) : undefined,
     }
-    commit(item, () => {
-      if (!editing) localStorage.setItem(deviceKey + '.name', item.author)
-      done()
-    })
+    commit(
+      item,
+      () => {
+        if (!editing) localStorage.setItem(deviceKey + '.name', item.author)
+        done()
+      },
+      false,
+      editing ? 'updated' : 'added',
+    )
   }
 
   return (
@@ -274,7 +322,12 @@ export function Wants({ items, edit }: { items: Want[]; edit: (item: Want) => vo
                     <form
                       onSubmit={(e) => {
                         e.preventDefault()
-                        commit({ ...replying, reply: response.trim() }, () => reply(undefined))
+                        commit(
+                          { ...replying, reply: response.trim() },
+                          () => reply(undefined),
+                          false,
+                          'replied',
+                        )
                       }}
                     >
                       <textarea
@@ -297,7 +350,14 @@ export function Wants({ items, edit }: { items: Want[]; edit: (item: Want) => vo
                   <div className="controls">
                     <button
                       disabled={pending}
-                      onClick={() => commit({ ...item, done: !item.done })}
+                      onClick={() =>
+                        commit(
+                          { ...item, done: !item.done },
+                          undefined,
+                          false,
+                          item.done ? 'reopened' : 'done',
+                        )
+                      }
                     >
                       <Check size={15} />
                       {item.done ? 'Reopen' : 'Mark done'}
@@ -342,20 +402,97 @@ export function CyclePanel({
     [length, setLength] = useState('')
   const [tab, select] = useState('Overview')
   const [month, setMonth] = useState(today.slice(0, 7))
-  const { typical, n, last, elapsed, estimates, missing } = outlook(items, today)
+  const [showFertility, setShowFertility] = useState(
+    () => localStorage.getItem('roys.fertility') !== 'off',
+  )
+  const {
+    typical,
+    average,
+    source,
+    n,
+    last,
+    cycleDay,
+    estimates,
+    next,
+    missing,
+    lateDays,
+    variation,
+    regularity,
+    periodAverage,
+    periodDays,
+    periodSource,
+    periodN,
+    history,
+    cycles,
+  } = outlook(items, today)
   const [year, m] = month.split('-').map(Number)
   const first = new Date(Date.UTC(year, m - 1, 1)),
     days = new Date(Date.UTC(year, m, 0)).getUTCDate()
   const shift = (step: number) =>
     setMonth(new Date(Date.UTC(year, m - 1 + step, 1)).toISOString().slice(0, 7))
   const sorted = [...items].sort((a, b) => b.start.localeCompare(a.start))
+  const historyByStart = new Map(history.map((entry) => [entry.start, entry]))
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+  const lengthProblem = length.trim() ? cycleLengthError(length) : ''
+  const loggedDays = periodLength({ start, end })
+  const hiddenCount = items.filter((item) => item.hidden).length
+  const maxCycle = cycles.length ? Math.max(...cycles.map((cycle) => cycle.length)) : 1
+  const nextYear = next ? next.date.slice(0, 4) !== today.slice(0, 4) : false
+
+  const forecastByStart = new Map<string, Forecast>()
+  for (const forecast of [...(next ? [next] : []), ...estimates]) {
+    forecastByStart.set(forecast.date, forecast)
+  }
+  const predictedDays = new Set<string>()
+  const predictedStarts = new Set<string>()
+  const fertileDays = new Set<string>()
+  const ovulationDays = new Set<string>()
+  for (const forecast of forecastByStart.values()) {
+    predictedStarts.add(forecast.date)
+    for (const day of eachDay(forecast.date, forecast.end)) predictedDays.add(day)
+    if (showFertility) {
+      for (const day of eachDay(forecast.fertileStart, forecast.fertileEnd)) fertileDays.add(day)
+      ovulationDays.add(forecast.ovulation)
+    }
+  }
+
+  const typicalNote =
+    source === 'recorded'
+      ? `adapted from ${plural(n, 'cycle')}`
+      : source === 'usual'
+        ? 'your usual length'
+        : source === 'default'
+          ? `${DEFAULT_CYCLE}-day default`
+          : ''
+  const nextNote = next
+    ? next.days < 0
+      ? `late by ${plural(lateDays, 'day')}`
+      : next.days === 0
+        ? 'expected today'
+        : `in ${plural(next.days, 'day')}`
+    : ''
+  const rhythmNote =
+    variation === null
+      ? n
+        ? 'Log another period start'
+        : 'Log two period starts'
+      : variation === 0
+        ? 'Same length recently'
+        : `Varies by ${plural(variation, 'day')}`
+
   function begin(item?: PeriodLog, date = today) {
     edit(item)
     setStart(item?.start ?? date)
     setEnd(item?.end ?? '')
-    setLength(item?.usual ? String(item.usual) : '')
+    const usual = item?.usual
+    setLength(usual && !cycleLengthError(String(usual)) ? String(usual) : '')
     fail('')
     select('Log dates')
+  }
+  function toggleFertility() {
+    const nextValue = !showFertility
+    setShowFertility(nextValue)
+    localStorage.setItem('roys.fertility', nextValue ? 'on' : 'off')
   }
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -366,18 +503,25 @@ export function CyclePanel({
       items.filter((p) => p.id !== editing?.id),
     )
     if (problem) return fail(problem)
+    if (lengthProblem) return fail(lengthProblem)
     commit(
       {
         ...(editing ?? stamp()),
         type: 'period',
         start,
         end,
-        usual: length ? Number(length) : undefined,
+        usual: length.trim() ? Number(length) : undefined,
       },
       () => {
         setMonth(today.slice(0, 7))
+        edit(undefined)
+        setStart(today)
+        setEnd('')
+        setLength('')
         select('Overview')
       },
+      false,
+      editing ? 'updated' : 'added',
     )
   }
   return (
@@ -386,7 +530,7 @@ export function CyclePanel({
       <h2>Period tracker</h2>
       <p className="sub">Shared with everyone who has your private link.</p>
       <div className="switcher">
-        {['Overview', 'Log dates', 'History'].map((key) => (
+        {['Overview', 'Log dates', 'Analysis'].map((key) => (
           <button
             key={key}
             aria-pressed={key === tab}
@@ -405,25 +549,83 @@ export function CyclePanel({
           <div className="overview">
             <div>
               <small>Current cycle</small>
-              <strong>{last ? 'Day ' + (elapsed + 1) : 'No dates yet'}</strong>
+              <strong>{last ? 'Day ' + cycleDay : '—'}</strong>
+              <small className="overview-sub">
+                {last ? 'Started ' + label(last.start) : 'Log a start date'}
+              </small>
             </div>
             <div>
               <small>Typical cycle</small>
-              <strong>{typical ? typical + ' days' : '—'}</strong>
+              <strong>{typical ? formatNumber(typical) + ' days' : '—'}</strong>
+              <small className="overview-sub">{typicalNote || '—'}</small>
             </div>
             <div>
-              <small>Next estimate</small>
-              <strong>{estimates.length ? label(estimates[0].date) : '—'}</strong>
+              <small>Next period</small>
+              <strong>{next ? label(next.date, nextYear) : '—'}</strong>
+              <small className="overview-sub">{nextNote || 'Add dates'}</small>
             </div>
           </div>
+          {last && (
+            <div className="cycle-pattern">
+              <div>
+                <small>Period length</small>
+                <strong>{plural(periodDays, 'day')}</strong>
+                <small>
+                  {periodSource === 'recorded'
+                    ? `avg ${formatNumber(periodAverage as number)} of last ${plural(periodN, 'period')}`
+                    : 'default estimate'}
+                </small>
+              </div>
+              <div>
+                <small>Cycle rhythm</small>
+                <strong>{regularityTitle[regularity]}</strong>
+                <small>{rhythmNote}</small>
+              </div>
+            </div>
+          )}
+          {regularity === 'highly-variable' && variation !== null && (
+            <div className="cycle-hint">
+              <span>
+                Your cycle has varied by {plural(variation, 'day')} recently, so dates further ahead
+                may shift more. You can hide atypical cycles in Analysis.
+              </span>
+            </div>
+          )}
+          {source === 'default' && last && (
+            <div className="cycle-hint">
+              <span>
+                Using a {DEFAULT_CYCLE}-day default until you log another period start or set your
+                usual cycle length.
+              </span>
+              <button
+                type="button"
+                onClick={() => begin(items.find((p) => p.start === last.start))}
+              >
+                Set cycle length
+              </button>
+            </div>
+          )}
+          {missing && next && (
+            <div className="cycle-alert">
+              <strong>Period is {plural(lateDays, 'day')} late</strong>
+              <small>
+                Expected {spanLabel(next.early, next.late, true)}. If it has started, log the new
+                start date.
+              </small>
+              <button className="primary small" type="button" onClick={() => begin(undefined, today)}>
+                <Plus size={15} />
+                Log period start
+              </button>
+            </div>
+          )}
           <div className="between month">
-            <button aria-label="Previous month" onClick={() => shift(-1)}>
+            <button type="button" aria-label="Previous month" onClick={() => shift(-1)}>
               <ChevronLeft />
             </button>
             <strong>
               {first.toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })}
             </strong>
-            <button aria-label="Next month" onClick={() => shift(1)}>
+            <button type="button" aria-label="Next month" onClick={() => shift(1)}>
               <ChevronRight />
             </button>
           </div>
@@ -434,17 +636,41 @@ export function CyclePanel({
             {Array.from({ length: days }, (_, i) => {
               const day = month + '-' + String(i + 1).padStart(2, '0')
               const saved = items.find((p) => p.start <= day && (p.end || p.start) >= day)
-              const estimated = estimates.some((p) => p.date === day)
+              const predicted = predictedDays.has(day)
+              const predictedStart = predictedStarts.has(day)
+              const fertile = showFertility && fertileDays.has(day)
+              const ovulation = showFertility && ovulationDays.has(day)
+              const classes = [
+                saved
+                  ? 'logged'
+                  : predicted
+                    ? 'forecast' + (predictedStart ? ' forecast-start' : '')
+                    : fertile
+                      ? 'fertile' + (ovulation ? ' ovulation' : '')
+                      : '',
+                day === today ? 'today' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')
+              const detail = saved
+                ? ', logged'
+                : predicted
+                  ? predictedStart
+                    ? ', predicted period start'
+                    : ', predicted period day'
+                  : ovulation
+                    ? ', estimated ovulation'
+                    : fertile
+                      ? ', fertile window'
+                      : ''
               return (
                 <button
                   key={day}
+                  type="button"
                   aria-label={
-                    label(day, true) + (saved ? ', logged' : estimated ? ', estimated start' : '')
+                    label(day, true) + detail + (day === today ? ', today' : '')
                   }
-                  className={
-                    (saved ? 'logged' : estimated ? 'forecast' : '') +
-                    (day === today ? ' today' : '')
-                  }
+                  className={classes}
                   style={i === 0 ? { gridColumnStart: first.getUTCDay() + 1 } : undefined}
                   disabled={day > today}
                   onClick={() => begin(saved, day)}
@@ -455,9 +681,35 @@ export function CyclePanel({
             })}
           </div>
           <div className="legend">
-            <small>● Logged</small>
-            <small>◌ Estimated start</small>
-            <button onClick={() => setMonth(today.slice(0, 7))}>Today</button>
+            <small className="legend-item">
+              <i className="legend-dot logged" aria-hidden="true" />
+              Logged
+            </small>
+            <small className="legend-item">
+              <i className="legend-dot forecast" aria-hidden="true" />
+              Predicted period
+            </small>
+            {showFertility && (
+              <small className="legend-item">
+                <i className="legend-dot fertile" aria-hidden="true" />
+                Fertile
+              </small>
+            )}
+            {showFertility && (
+              <small className="legend-item">
+                <i className="legend-dot ovulation" aria-hidden="true" />
+                Ovulation
+              </small>
+            )}
+            <button type="button" onClick={() => setMonth(today.slice(0, 7))}>
+              Today
+            </button>
+          </div>
+          <div className="cycle-fertility">
+            <button type="button" aria-pressed={showFertility} onClick={toggleFertility}>
+              {showFertility ? 'Hide fertile window' : 'Show fertile window'}
+            </button>
+            {showFertility && <small>Estimate only — not birth control.</small>}
           </div>
           {!last ? (
             <button className="primary" onClick={() => begin()}>
@@ -467,41 +719,39 @@ export function CyclePanel({
           ) : (
             <>
               <h3>Upcoming periods</h3>
-              {missing && (
-                <p>A predicted date has passed. Add any missing starts to update the estimates.</p>
-              )}
               {estimates.length ? (
                 <>
                   <div className="forecast-grid">
                     {estimates.map((p) => (
                       <div key={p.date}>
-                        <strong>{label(p.date, true)}</strong>
-                        {p.early !== p.late && (
-                          <small>
-                            {label(p.early)} – {label(p.late)}
-                          </small>
-                        )}
+                        <strong>
+                          {label(p.date, p.date.slice(0, 4) !== today.slice(0, 4))}
+                        </strong>
+                        {p.end !== p.date && <small>{spanLabel(p.date, p.end)}</small>}
+                        {p.early !== p.late && <small>Window {spanLabel(p.early, p.late)}</small>}
                       </div>
                     ))}
                   </div>
-                  <small>
-                    Based on{' '}
-                    {n === 0
-                      ? 'your usual length'
-                      : n === 1
-                        ? 'one recorded cycle'
-                        : 'the median of your last ' + n + ' cycles'}
-                    . {n > 1 && 'Ranges use the shortest and longest observed cycles. '}Dates can
-                    vary, especially further ahead. Don’t use these estimates for contraception.
+                  <small className="cycle-footnote">
+                    {source === 'recorded'
+                      ? `Learned from your last ${plural(n, 'cycle')}${
+                          n > 1 ? ', weighting recent cycles more heavily' : ''
+                        }.${average !== null ? ` Average of recent cycles: ${formatNumber(average)} days.` : ''}`
+                      : source === 'usual'
+                        ? 'Based on your usual cycle length until you have logged two period starts.'
+                        : `Based on a ${DEFAULT_CYCLE}-day default until you have logged two period starts or set your usual length.`}
+                    {variation !== null && ` Variation: ${plural(variation, 'day')}.`}
+                    {hiddenCount > 0 && ' Hidden cycles are excluded from predictions.'} Ranges use
+                    your shortest and longest recent cycles. Dates can vary, especially further
+                    ahead. Don’t use these estimates for contraception.
                   </small>
                 </>
               ) : (
-                <small>
-                  Add another start date or enter your usual cycle length for estimates.
-                </small>
+                <small>Log another start date to see upcoming periods.</small>
               )}
             </>
           )}
+          <NotificationSettings />
           <button
             className="care"
             onClick={() =>
@@ -516,7 +766,7 @@ export function CyclePanel({
         </>
       )}
       {tab === 'Log dates' && (
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <div className="dates">
             <label>
               Period start
@@ -526,7 +776,10 @@ export function CyclePanel({
                 min="1900-01-01"
                 max={today}
                 value={start}
-                onChange={(e) => setStart(e.target.value)}
+                onChange={(e) => {
+                  setStart(e.target.value)
+                  fail('')
+                }}
               />
             </label>
             <label>
@@ -536,22 +789,48 @@ export function CyclePanel({
                 min={start}
                 max={today}
                 value={end}
-                onChange={(e) => setEnd(e.target.value)}
+                onChange={(e) => {
+                  setEnd(e.target.value)
+                  fail('')
+                }}
               />
             </label>
           </div>
-          {items.length < 2 && (
-            <label>
-              Usual cycle length in days (optional)
-              <input
-                type="number"
-                min={1}
-                max={365}
-                value={length}
-                placeholder="Days from one start to the next"
-                onChange={(e) => setLength(e.target.value)}
-              />
-            </label>
+          <small className="field-note">
+            {loggedDays
+              ? `Period length: ${plural(loggedDays, 'day')}.`
+              : end && end < start
+                ? 'End date must be on or after the start date.'
+                : 'Leave the end date blank if your period is still going.'}
+          </small>
+          <label className="cycle-length-field">
+            Usual cycle length in days (optional)
+            <input
+              type="number"
+              inputMode="numeric"
+              min={MIN_CYCLE}
+              max={MAX_CYCLE}
+              step={1}
+              value={length}
+              placeholder={`e.g. ${DEFAULT_CYCLE}`}
+              onChange={(e) => {
+                setLength(e.target.value)
+                fail('')
+              }}
+            />
+            <small className="field-note">
+              Used only until you have logged two period starts. Count from the first day of one
+              period to the first day of the next — usually 21–35 days, not how long your period
+              lasts.
+            </small>
+            {length.trim() && lengthProblem && (
+              <small className="field-error">{lengthProblem}</small>
+            )}
+          </label>
+          {editing?.hidden && (
+            <small className="field-note">
+              This cycle is hidden from predictions. Use Analysis to include it again.
+            </small>
           )}
           <p>
             Everyone with the private link can see, change or remove these dates and see estimates.
@@ -562,23 +841,142 @@ export function CyclePanel({
           </button>
         </form>
       )}
-      {tab === 'History' && (
+      {tab === 'Analysis' && (
         <>
-          {!sorted.length && <p className="sub">No periods logged yet.</p>}
-          {sorted.map((p) => (
-            <article className="between" key={p.id}>
-              <strong>
-                {label(p.start, true)}
-                {p.end && ' – ' + label(p.end, true)}
-              </strong>
-              <div className="controls">
-                <button aria-label="Edit period" onClick={() => begin(p)}>
-                  <Pencil size={15} />
-                </button>
-                {remove(p)}
+          {!sorted.length ? (
+            <p className="sub">No periods logged yet.</p>
+          ) : (
+            <>
+              <div className="cycle-stats">
+                <div>
+                  <small>Average cycle</small>
+                  <strong>{average !== null ? `${formatNumber(average)} days` : '—'}</strong>
+                  <small>
+                    {average !== null
+                      ? `last ${plural(Math.min(n, 6), 'cycle')}`
+                      : 'needs 2 period starts'}
+                  </small>
+                </div>
+                <div>
+                  <small>Cycle variation</small>
+                  <strong>{variation !== null ? plural(variation, 'day') : '—'}</strong>
+                  <small>
+                    {variation !== null ? regularityNote[regularity] : 'needs 2 completed cycles'}
+                  </small>
+                </div>
+                <div>
+                  <small>Period length</small>
+                  <strong>{plural(periodDays, 'day')}</strong>
+                  <small>
+                    {periodSource === 'recorded'
+                      ? `avg ${formatNumber(periodAverage as number)} of last ${plural(periodN, 'period')}`
+                      : 'default estimate'}
+                  </small>
+                </div>
               </div>
-            </article>
-          ))}
+              {regularity === 'highly-variable' && variation !== null && (
+                <small className="cycle-footnote">
+                  Your recent cycles vary by {plural(variation, 'day')}. Predictions follow your
+                  recent average, but dates further ahead can move more. Hide atypical cycles below
+                  if one unusually long or short cycle is skewing your pattern.
+                </small>
+              )}
+              {cycles.length > 0 && (
+                <>
+                  <h3>Cycle pattern</h3>
+                  <div
+                    className="cycle-bars"
+                    role="img"
+                    aria-label={`Recent cycle lengths: ${cycles
+                      .map((cycle) => `${cycle.length} days from ${label(cycle.start, true)}`)
+                      .join(', ')}`}
+                  >
+                    {cycles.map((cycle) => (
+                      <div
+                        className="cycle-bar"
+                        key={cycle.start}
+                        title={`${label(cycle.start, true)}: ${plural(cycle.length, 'day')}`}
+                      >
+                        <span className="cycle-bar-value">{cycle.length}</span>
+                        <span className="cycle-bar-track">
+                          <i
+                            style={{
+                              height: `${Math.max(
+                                12,
+                                Math.round((cycle.length / maxCycle) * 100),
+                              )}%`,
+                            }}
+                          />
+                        </span>
+                        <small>{label(cycle.start)}</small>
+                      </div>
+                    ))}
+                  </div>
+                  <small className="cycle-footnote">
+                    {cycles.length === 1
+                      ? 'One completed cycle so far.'
+                      : `Last ${plural(cycles.length, 'completed cycle')}.`}{' '}
+                    Recent cycles carry more weight in predictions.
+                  </small>
+                </>
+              )}
+            </>
+          )}
+          {sorted.length > 0 && (
+            <>
+              <h3>Period history</h3>
+              {sorted.map((p) => {
+                const days = periodLength(p)
+                const entry = historyByStart.get(p.start)
+                const usual = p.usual && !cycleLengthError(String(p.usual)) ? p.usual : null
+                return (
+                  <article
+                    className={'between' + (p.hidden ? ' hidden-cycle' : '')}
+                    key={p.id}
+                  >
+                    <div>
+                      <strong>
+                        {label(p.start, true)}
+                        {p.end && p.end !== p.start && ' – ' + label(p.end, true)}
+                      </strong>
+                      <small>
+                        {days ? plural(days, 'day') + ' period' : 'Period length not set'}
+                        {entry?.cycleLength ? ` · ${plural(entry.cycleLength, 'day')} cycle` : ''}
+                        {usual && !p.hidden ? ` · usual cycle ${usual} days` : ''}
+                      </small>
+                      {p.hidden && (
+                        <small className="cycle-hidden-note">Hidden from predictions</small>
+                      )}
+                    </div>
+                    <div className="controls">
+                      <button
+                        type="button"
+                        aria-label={
+                          p.hidden ? 'Include cycle in predictions' : 'Hide cycle from predictions'
+                        }
+                        title={p.hidden ? 'Include in predictions' : 'Hide from predictions'}
+                        aria-pressed={!!p.hidden}
+                        onClick={() =>
+                          commit(
+                            { ...p, hidden: !p.hidden },
+                            undefined,
+                            false,
+                            p.hidden ? 'shown' : 'hidden',
+                          )
+                        }
+                      >
+                        {p.hidden ? <Eye size={15} /> : <EyeOff size={15} />}
+                      </button>
+                      <button type="button" aria-label="Edit period" onClick={() => begin(p)}>
+                        <Pencil size={15} />
+                      </button>
+                      {remove(p)}
+                    </div>
+                  </article>
+                )
+              })}
+            </>
+          )}
         </>
       )}
       {error && <p role="alert">{error}</p>}

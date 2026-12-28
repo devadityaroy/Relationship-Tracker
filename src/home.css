@@ -567,3 +567,27 @@ nav button[aria-current] {
     bottom: calc(var(--size) * 2 + 6dvh + env(safe-area-inset-bottom));
   }
 }
+
+.cycle-pattern > div,
+.cycle-bars {
+  background: #fff8ef;
+  border-color: var(--line);
+}
+.calendar button.forecast {
+  background: #fbe3d7;
+  color: #8f3b28;
+}
+.calendar button.forecast-start {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.calendar button.fertile {
+  background: #d6efeb;
+  border-color: #9bd2ca;
+  color: #1f645d;
+}
+.calendar button.ovulation {
+  background: #a9dfd7;
+  border-color: #2f7f78;
+  color: #144a45;
+}

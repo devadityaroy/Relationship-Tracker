@@ -1,5 +1,14 @@
 import { ensureProgress, readProgress, recordProgress, progressSchema } from './progress.ts'
 import { albumSchema, archive } from './album.ts'
+import {
+  getVapid,
+  pushKeySchema,
+  pushSubscriptionSchema,
+  sendPushTest,
+  sendPushUpdate,
+  subscribePush,
+  unsubscribePush,
+} from './push.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createHash } from 'node:crypto'
 
@@ -107,7 +116,22 @@ async function mutate(
     SELECT pg_notify('${channel}', 'changed') FROM changed`,
     args,
   )
-  res.writeHead(rows.length ? 204 : 409).end()
+  if (!rows.length) {
+    res.writeHead(409).end()
+    return
+  }
+  // Notify other subscribed devices before finishing the request so serverless
+  // runtimes do not freeze the function before delivery completes. Failure to
+  // notify must never undo or fail a save.
+  await sendPushUpdate(db, tree, {
+    collection: shared ? 'shared' : 'journal',
+    kind: change?.kind,
+    action: change?.action,
+    client: change?.client,
+    created: version === 0,
+    deleting,
+  }).catch(() => {})
+  res.writeHead(204).end()
 }
 
 async function watch(
@@ -201,6 +225,8 @@ export async function journal(
       .then(() => db!.query(historySchema))
       .then(() => db!.query(albumSchema))
       .then(() => db!.query(progressSchema))
+      .then(() => db!.query(pushKeySchema))
+      .then(() => db!.query(pushSubscriptionSchema))
       .catch((err) => {
         initialized = undefined
         throw err
@@ -208,7 +234,33 @@ export async function journal(
     await initialized
     await ensureProgress(db, tree)
     const params = new URL(req.url || '/', 'http://localhost').searchParams
-    if (req.method === 'GET' && params.has('photo')) {
+    if (params.has('push')) {
+      const action = params.get('push')
+      if (req.method === 'GET' && action === 'key') {
+        const { publicKey } = await getVapid(db)
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(
+          JSON.stringify({ key: publicKey }),
+        )
+      } else if (req.method === 'POST' && action === 'subscribe') {
+        const body = await readBody(req).catch(() => null)
+        res.writeHead((await subscribePush(db, tree, body)) ? 204 : 400).end()
+      } else if (req.method === 'POST' && action === 'unsubscribe') {
+        const body = await readBody(req).catch(() => null)
+        res.writeHead((await unsubscribePush(db, tree, body)) ? 204 : 400).end()
+      } else if (req.method === 'POST' && action === 'test') {
+        const body = await readBody(req).catch(() => null)
+        const result = await sendPushTest(
+          db,
+          tree,
+          (body as { client?: unknown } | null)?.client,
+        )
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(
+          JSON.stringify(result),
+        )
+      } else {
+        res.writeHead(400).end()
+      }
+    } else if (req.method === 'GET' && params.has('photo')) {
       const end = Number(params.get('photo'))
       if (!Number.isSafeInteger(end) || end <= 0 || end > 8640000000000000)
         return void res.writeHead(400).end()

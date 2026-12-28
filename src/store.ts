@@ -3,7 +3,13 @@ import type { ProgressRecord } from './rewards'
 import { useEffect, useState } from 'react'
 
 type Item = { id: string; version: number; date: string }
-export type PeriodLog = Item & { type: 'period'; start: string; end: string; usual?: number }
+export type PeriodLog = Item & {
+  type: 'period'
+  start: string
+  end: string
+  usual?: number
+  hidden?: boolean
+}
 export type Want = Item & {
   type: 'want'
   text: string
@@ -101,7 +107,22 @@ async function decrypt<T extends Item>({ id, version, payload, created }: Row): 
   )
   return { ...JSON.parse(decode.decode(data)), id, version, date: created }
 }
-export async function save(entry: Reflection | Want | PeriodLog, remove = false) {
+// Stable id for this browser/app installation. Used to target this device's
+// own notification subscription for test pushes.
+export const deviceId = (() => {
+  const key = 'roys.device'
+  const saved = localStorage.getItem(key)
+  if (saved) return saved
+  const id = crypto.randomUUID()
+  localStorage.setItem(key, id)
+  return id
+})()
+
+export async function save(
+  entry: Reflection | Want | PeriodLog,
+  remove = false,
+  action?: string,
+) {
   const response = await fetch('/api/tree', {
     method: 'POST',
     headers: { ...(await auth), 'Content-Type': 'application/json' },
@@ -110,12 +131,55 @@ export async function save(entry: Reflection | Want | PeriodLog, remove = false)
       id: entry.id,
       version: entry.version,
       payload: remove ? null : await encrypt(entry),
+      client: deviceId,
+      kind: !('type' in entry) ? 'log' : entry.type,
+      action: remove ? 'deleted' : action,
     }),
     signal: AbortSignal.timeout(15000),
   })
   if (response.status === 409)
     throw Error('This entry has changed. Reopen it to see the latest version.')
   if (response.status !== 204) throw Error('Couldn’t save. Check your connection and try again.')
+}
+
+async function authed(path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers)
+  for (const [key, value] of Object.entries(await auth)) headers.set(key, value)
+  return fetch(path, { ...init, headers })
+}
+
+export async function getPushKey() {
+  const response = await authed('/api/tree?push=key')
+  if (!response.ok) throw Error('Could not set up notifications.')
+  return ((await response.json()) as { key: string }).key
+}
+
+export async function registerPush(subscription: PushSubscriptionJSON) {
+  const response = await authed('/api/tree?push=subscribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...subscription, client: deviceId }),
+  })
+  if (response.status !== 204) throw Error('Could not enable notifications.')
+}
+
+export async function unregisterPush(endpoint: string) {
+  const response = await authed('/api/tree?push=unsubscribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ endpoint, client: deviceId }),
+  })
+  if (response.status !== 204) throw Error('Could not turn off notifications.')
+}
+
+export async function sendTestPush() {
+  const response = await authed('/api/tree?push=test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client: deviceId }),
+  })
+  if (!response.ok) throw Error('Could not send a test notification.')
+  return (await response.json()) as { sent: number; total: number }
 }
 
 export type Period = { starts: string; ends: string; blooms: number }

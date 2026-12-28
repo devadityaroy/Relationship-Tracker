@@ -109,7 +109,7 @@ export function ReflectionForm({
     setPending(true)
     try {
       const entry = { ...draft, logDay: day }
-      await save(entry)
+      await save(entry, false, existing ? 'updated' : 'added')
       done(entry)
     } catch (err) {
       setError((err as Error).message)
@@ -540,7 +540,7 @@ export function Detail({
   async function remove() {
     setPending(true)
     try {
-      await save(entry, true)
+      await save(entry, true, 'deleted')
       close()
     } catch (e) {
       setError((e as Error).message)

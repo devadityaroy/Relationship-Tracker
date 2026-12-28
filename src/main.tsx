@@ -2,7 +2,7 @@ import { Room, type Light } from './Room'
 import { capacity, plantsAfter } from './days'
 import { CyclePanel, Wants, WantForm } from './Together'
 import { Achievements, useRewards } from './Achievements'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Trophy,
@@ -23,12 +23,15 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/nunito/index.css'
 import { inviteUrl, useTree, type Want, type Reflection } from './store'
+import { NotificationSettings, registerServiceWorker } from './notifications'
 import { Sound } from './Sound'
 import { Journal, ReflectionForm, Detail } from './Journal'
 import './styles.css'
 import './achievements.css'
 import './together.css'
 import './home.css'
+
+void registerServiceWorker()
 
 function Dialog({
   close,
@@ -67,6 +70,8 @@ function Dialog({
 
 function Invite() {
   const [status, update] = useState('')
+  const [link, setLink] = useState('')
+  const [linkError, setLinkError] = useState('')
   const field = useRef<HTMLInputElement>(null)
   async function copy() {
     try {
@@ -76,6 +81,17 @@ function Invite() {
       field.current?.select()
       update('Copy the selected link manually.')
     }
+  }
+  function connect(e: FormEvent) {
+    e.preventDefault()
+    const value = link.trim()
+    const hash = value.includes('#') ? value.slice(value.lastIndexOf('#') + 1) : value
+    if (!/^[a-f0-9]{64}$/i.test(hash)) {
+      setLinkError('Paste the full private link or the 64-character key after #.')
+      return
+    }
+    // The store listens for hash changes, saves this key and reloads the shared home.
+    location.hash = hash.toLowerCase()
   }
   return (
     <div className="invite">
@@ -116,6 +132,31 @@ function Invite() {
           This link only works on this computer. Share the deployed link for another device.
         </small>
       )}
+      <details className="invite-connect">
+        <summary>Have a link from another device?</summary>
+        <form onSubmit={connect}>
+          <input
+            aria-label="Private link from another device"
+            placeholder="Paste private link"
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value)
+              setLinkError('')
+            }}
+          />
+          <button type="submit" className="pill glass">
+            Connect
+          </button>
+        </form>
+        {linkError ? (
+          <small role="alert" className="field-error">
+            {linkError}
+          </small>
+        ) : (
+          <small>Use this after opening the app from a new Home Screen icon. It replaces this device’s current home with the shared one.</small>
+        )}
+      </details>
+      <NotificationSettings compact />
     </div>
   )
 }
