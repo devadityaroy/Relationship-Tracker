@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
 import { PGlite } from '@electric-sql/pglite'
 import { journal } from '../server/journal.ts'
-import { describeUpdate, parseSubscription } from '../server/push.ts'
+import { describeUpdate, parseSubscription, sendPushUpdate } from '../server/push.ts'
 
 test('Web push subscriptions validate, store and remove safely', async (t) => {
   const db = new PGlite()
@@ -48,8 +48,14 @@ test('Web push subscriptions validate, store and remove safely', async (t) => {
   }
   const post = (path, body) =>
     fetch(url + path, { method: 'POST', headers, body: JSON.stringify(body), signal: t.signal })
-  assert.equal((await post('?push=subscribe', { ...sub, endpoint: 'https://evil.example/x' })).status, 400)
-  assert.equal((await post('?push=subscribe', { ...sub, keys: { p256dh: 'x', auth: 'y' } })).status, 400)
+  assert.equal(
+    (await post('?push=subscribe', { ...sub, endpoint: 'https://evil.example/x' })).status,
+    400,
+  )
+  assert.equal(
+    (await post('?push=subscribe', { ...sub, keys: { p256dh: 'x', auth: 'y' } })).status,
+    400,
+  )
   assert.equal((await post('?push=subscribe', { ...sub, client: '../bad' })).status, 400)
   assert.equal((await post('?push=subscribe', sub)).status, 204)
   const count = async () =>
@@ -86,11 +92,7 @@ test('Push subscription parsing and notification wording', () => {
       'The Roys · Wants',
       'A new want was added.',
     ],
-    [
-      { collection: 'shared', kind: 'want' },
-      'The Roys · Wants',
-      'A want was updated.',
-    ],
+    [{ collection: 'shared', kind: 'want' }, 'The Roys · Wants', 'A want was updated.'],
     [
       { collection: 'shared', kind: 'want', action: 'replied' },
       'The Roys · Wants',
@@ -136,11 +138,7 @@ test('Push subscription parsing and notification wording', () => {
       'The Roys · Cycle tracker',
       'A period entry was removed.',
     ],
-    [
-      { collection: 'shared' },
-      'The Roys',
-      'Shared dates or requests were updated.',
-    ],
+    [{ collection: 'shared' }, 'The Roys', 'Shared dates or requests were updated.'],
   ]
   for (const [meta, title, body] of updates) {
     assert.deepEqual(describeUpdate(meta), { title, body })
@@ -148,5 +146,22 @@ test('Push subscription parsing and notification wording', () => {
   assert.equal(
     describeUpdate({ collection: 'shared', kind: 'food', created: true }).title,
     'The Roys',
+  )
+})
+
+test('mood receipts and automatic date saves do not trigger extra push messages', async () => {
+  assert.equal(
+    describeUpdate({ collection: 'shared', kind: 'feeling' }).body,
+    'A little moment is waiting at home.',
+  )
+  const db = {
+    query() {
+      assert.fail('silent update queried subscriptions')
+    },
+  }
+  assert.equal(await sendPushUpdate(db, 'tree', { collection: 'shared', kind: 'passport' }), 0)
+  assert.equal(
+    await sendPushUpdate(db, 'tree', { collection: 'shared', kind: 'feeling', action: 'seen' }),
+    0,
   )
 })

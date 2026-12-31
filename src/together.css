@@ -488,7 +488,7 @@ input.want-search.glass {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #f9dcc5;
+  background: #e9ded1;
   color: var(--accent);
 }
 .notify-card small {
@@ -539,7 +539,7 @@ input.want-search.glass {
   background: #fff;
   color: var(--accent);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 580;
 }
 
 .invite-connect {
@@ -548,7 +548,7 @@ input.want-search.glass {
 }
 .invite-connect summary {
   cursor: pointer;
-  font-weight: 800;
+  font-weight: 580;
   font-size: 13px;
   color: var(--accent);
   text-align: center;
@@ -568,7 +568,7 @@ input.want-search.glass {
   min-height: 43px;
   padding: 0 14px;
   font-size: 14px;
-  background: #f9dcc5;
+  background: #e9ded1;
   color: #502517;
   border: 1px solid #edcba8;
   box-shadow: none;
@@ -659,7 +659,7 @@ input.want-search.glass {
 }
 .cycle-bar-value {
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 600;
   color: var(--accent);
 }
 .cycle-bar-track {
@@ -753,7 +753,7 @@ input.want-search.glass {
 }
 .cycle .cycle-hidden-note {
   color: #ac2a1c;
-  font-weight: 700;
+  font-weight: 540;
 }
 .calendar button.forecast {
   background: #fbe3d7;
@@ -763,7 +763,7 @@ input.want-search.glass {
 }
 .calendar button.forecast-start {
   border: 2px dashed var(--accent);
-  font-weight: 900;
+  font-weight: 600;
 }
 .calendar button.fertile {
   background: #d6efeb;
@@ -774,7 +774,7 @@ input.want-search.glass {
 .calendar button.ovulation {
   background: #a9dfd7;
   border: 1.5px solid #2f7f78;
-  font-weight: 900;
+  font-weight: 600;
 }
 .cycle .forecast-grid small {
   display: block;

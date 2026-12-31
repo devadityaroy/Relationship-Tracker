@@ -1,14 +1,30 @@
 # The Roys home
 
-The room uses original clay-style artwork generated with the supplied room image as a visual reference. Day and night share the same layout. The portrait is a stylized character asset derived from the supplied photo. Only the character asset is bundled. All public assets, including the stylized face, can be seen by anyone who visits the site.
+The room combines the supplied cottage illustration with animated 3D characters and props. Day and night share the same layout. The frame above the sofa and the date opening use the supplied sunset illustration, cleaned of its corner logo and optimized as `sunset-drive.webp`. The frame in `glass.css` and the date crop in `src/driveFrame.ts` align with the same section of wall. This image is public to anyone who can reach the app. It is separate from the encrypted journal.
 
 The artwork lives in `public/home/`. The interface, plant count and day selector are native controls. `src/pose.ts` maps the 16 individually addressable plants to each room. `src/Room.tsx` coordinates the timeline and layer order. `src/clay.ts` draws the jointed figures, props and shadows.
+
+## The living room
+
+Image Gen adapted the supplied sunset cottage reference into empty day and night rooms for wide and tall screens. The room is a fixed-view set. The sofa, window view, table and small objects are painted into the four WebP backgrounds. The living plants, people, cat and fire are rendered separately. `src/interior.ts` projects the art onto shallow 3D geometry for the curtains, stone, mantel and wooden shelves. `src/cottage.ts` animates the butterfly’s curved wings in 3D using `monarch.webp`. The optional blue pair uses the same texture behind the cast in a bounded area over the shelves. `src/flame.ts` models flowing fire with noise. `src/Hearth.tsx` aligns the candlelight, string lights and steam to each image. Keep the shelves clear when changing them. Plant positions use the logical dimensions in `src/pose.ts`, which may differ from the image pixels.
+
+`src/framing.ts` keeps the art, meshes, shadows and tap targets on one scale. It crops the walls and floor to fit different screens. `src/camera.ts` moves the entire room together during the opening greeting, pointer movement and the room tour. The controls stay anchored to the screen.
+
+`WindowView` overlays a day and night landscape inside the original panes. Each actor has a separate floor mark and sill contact in `src/routine.ts`. The window drinks use the same anchors in `src/couple.ts`. `src/journalWalk.ts` sets his route and the book position. The album changes parents from the room to his body when his hands reach the mantel. Update both layouts and run the journal contact tests when moving the mantel. `src/Ivy.tsx` places the wall foliage behind the pots and the characters.
+
+The WebGL layer renders the couple and the kitten as jointed meshes. `src/gestures.ts` coordinates their reactions with the clock in `src/Room.tsx`. Image Gen created a 16-species botanical atlas. The plants share that texture in the room and in the glass garden view. Their vertices move more at the tips so the pots stay on the shelves.
+
+- `src/finish.ts` generates normal, roughness and occlusion maps from a repeatable noise field. The skin shader approximates subsurface scattering with wrapped diffuse light and warm transmission around thin edges. A Fresnel term lights the silhouettes.
+- `src/stage.ts` sets up the directional shadow map, contact shadows and day-to-night lighting.
+- `src/roomLight.ts` uses the live depth and color buffers for ambient occlusion and screen-space planar reflections. It mirrors the visible actors across their floor contact lines, masks out the rug, then applies ACES tone mapping to the rendered layer. Backdrop lighting and furniture reflections are baked into the room art.
+- `src/Room.tsx` loads the 3D renderer only on devices with WebGL 2, adjusts resolution under sustained load and pauses rendering when the journal or a dialog covers the room.
+- Without WebGL 2, `src/pots.ts` draws the saved plant positions and `moments.webp` shows 150 frames rendered from the same character rigs. Pausing switches to `cuddle.webp`. The room tour and journal remain available, while tap reactions and the walk to the shelves require the live renderer.
 
 ## Legacy tree artwork
 
 # The Roys artwork
 
-These are the prompts used with built-in Image Gen. The first three used the supplied Gemini concept. Moonlight, rain and winter used the clean twilight scene as the reference. The WebP files are in public/.
+These are the prompts used with built-in Image Gen. The first three used the supplied Gemini concept. Moonlight, rain and winter used the clean twilight scene as the reference. Only the assets used for archived tree photos remain in public/.
 
 ## twilight.webp
 

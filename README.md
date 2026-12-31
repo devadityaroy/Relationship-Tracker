@@ -12,16 +12,23 @@ No accounts and no sign-up. You pair two devices with one private link, and entr
 
 ### 🏡 A living room that reflects your days
 
+- The couple wave hello as the camera pulls back to reveal the room. Choose **Room tour** for a 16-second trip past the window, flowers, kitten and sofa. Drag the room, scroll or move the timeline to revisit a moment. Press Escape or **End tour** to leave.
 - The room starts full, with **16 plants**.
-- A **happy day** brings back one plant. A **bad day** removes up to five.
-- When a day is saved, she gets up from the sofa, tends the plants and sits back down. You can skip the animation.
-- Tap the floor to call the kitten.
+- A **happy day** brings back one plant. **Neutral** removes one plant. A **bad day** removes up to five. The count never drops below zero.
+- She gets up to tend the plants only when the number of pots changes. The plant walk can be skipped. At 16 plants, each happy day increases the visible bonus counter by one. A bad day at zero leaves the shelves empty.
+- Every five bonus days unlocks a date. Open the invitation at home, drive to your destination and bring back three photos. After each date the counter goes back to **+0**. Your next five bonus days unlock the next destination. Editing or deleting an earlier journal entry can still change the plants, while days spent on a date stay spent. The first date earns flower crowns and the second earns his watch.
+- Tap the journal on the fireplace mantel or the bonus-day count in **Our growth**. He brings it back to the sofa and opens it with her. **Open now** skips the walk. The gallery opens directly when animations are off.
+- Choose **Her mood** or **His mood** to share a ten-second reaction with the other device. A tap on the teapot starts a toast for two. Tap the window to sit together with coffee and mausambi juice. The couple also visit the window after a quiet spell.
+- Tap her for a wave or him for a blown kiss. Tap the floating heart to alternate between a cuddle and a wave together.
+- Tap a plant to inspect the garden. Select another pot to see its name. Tap the floor to call the kitten.
+- Pause or resume animations next to **Room tour** or in **Our growth**. The first visit follows your device’s reduced-motion preference. Playing the tour once leaves that preference intact.
+- The live character and plant interactions require WebGL 2. On other devices the couple and kitten play a pre-rendered loop, and the plants still reflect the journal.
 - Lighting follows India time (day from 6 am to 6 pm), or you can pick day or night.
 - **Just watch** hides the controls. There are optional ambient sounds too.
 
 ### 📖 Journal
 
-- Log today or any earlier date, as a **Happy day** or a **Bad day**.
+- Log today or any earlier date, as a **Happy day**, **Neutral** or a **Bad day**.
 - Each mood has its own prompts, tags and duration options. Only the mood is required, so details can wait.
 - A monthly calendar shows which days had which mood.
 - Search and filter by mood, text, answer field, date range, duration and tags, then sort newest or oldest first.
@@ -67,14 +74,14 @@ No accounts and no sign-up. You pair two devices with one private link, and entr
 | 1 month without a new entry | Velvet bows |
 | 3 months without a new entry | Northern lights |
 
-Rewards are shared and permanent. Each device chooses which effects to show.
+The collection also includes 16 botanical illustrations earned at journal milestones, 12 stamps for shared dates and 15 keepsakes for a total of 50 achievements. Rewards are shared and permanent. Each device chooses which effects to show.
 
 ## Tech stack
 
 | Layer | Tools |
 | --- | --- |
 | Frontend | React 19, TypeScript, Vite |
-| Graphics | Three.js (WebGL 2), with a still image fallback |
+| Graphics | Three.js (WebGL 2) with an animated WebP fallback |
 | Encryption | Web Crypto API (AES-GCM, SHA-256) |
 | Backend | Node serverless function on Vercel |
 | Database | PostgreSQL (Neon in production, PGlite locally) |

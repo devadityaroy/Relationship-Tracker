@@ -1,10 +1,28 @@
+import { layout } from './pose'
+import { crops, species } from './pots'
+import { dateCounter, earnedTrips, place } from './journeys'
+import { useReactions } from './reactions'
+import { deviceKey, save } from './store'
+import { Feelings } from './Feelings'
+import { feelings } from './emotions'
 import { Room, type Light } from './Room'
-import { capacity, plantsAfter } from './days'
+import { capacity, gardenProgress } from './days'
 import { CyclePanel, Wants, WantForm } from './Together'
 import { Achievements, useRewards } from './Achievements'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Play,
+  Pause,
   Trophy,
   Check,
   House,
@@ -21,7 +39,8 @@ import {
   ChevronRight,
   Maximize,
 } from 'lucide-react'
-import '@fontsource-variable/nunito/index.css'
+import '@fontsource-variable/dm-sans/index.css'
+import '@fontsource/cormorant-garamond/latin-500.css'
 import { inviteUrl, useTree, type Want, type Reflection } from './store'
 import { NotificationSettings, registerServiceWorker } from './notifications'
 import { Sound } from './Sound'
@@ -30,6 +49,12 @@ import './styles.css'
 import './achievements.css'
 import './together.css'
 import './home.css'
+import './motion.css'
+import './cottage.css'
+import './glass.css'
+
+const Gallery = lazy(() => import('./Trip').then((m) => ({ default: m.Gallery })))
+const Trip = lazy(() => import('./Trip').then((m) => ({ default: m.Trip })))
 
 void registerServiceWorker()
 
@@ -98,9 +123,9 @@ function Invite() {
       <img src="/home/heart.webp" width="58" alt="" />
       <h2>Sync devices</h2>
       <p>
-        Open this private link once on each device, or share it with your partner. Logs, wants
-        and cycle dates sync automatically. Opening the regular site on a new device starts a
-        separate home.
+        Open this private link once on each device, or share it with your partner. Logs, wants and
+        cycle dates sync automatically. Opening the regular site on a new device starts a separate
+        home.
       </p>
       <input
         aria-label="Private invite link"
@@ -153,7 +178,10 @@ function Invite() {
             {linkError}
           </small>
         ) : (
-          <small>Use this after opening the app from a new Home Screen icon. It replaces this device’s current home with the shared one.</small>
+          <small>
+            Use this after opening the app from a new Home Screen icon. It replaces this device’s
+            current home with the shared one.
+          </small>
         )}
       </details>
       <NotificationSettings compact />
@@ -162,21 +190,49 @@ function Invite() {
 }
 
 type Panel =
+  | { kind: 'Our days together' }
+  | { kind: 'Her mood' | 'His mood' }
   | { kind: 'Add a want'; suggestion?: string; editing?: Want }
   | { kind: 'Period tracker' }
   | {
-      kind:
-        'Achievements' | 'Room lighting' | 'Our growth' | 'Invite partner' | 'Log a day'
+      kind: 'Achievements' | 'Room lighting' | 'Our growth' | 'Invite partner' | 'Log a day'
     }
   | { kind: 'Edit entry' | 'Entry details'; entry: Reflection }
 
 function App() {
-  const { entries, issue, periods, progress, wants, menstrual } = useTree()
+  const { entries, issue, periods, progress, wants, menstrual, moods, passport } = useTree()
+  const { plants: count, bonus, through } = gardenProgress(entries, passport)
+  const total = Math.max(passport?.trips ?? 0, earnedTrips(bonus))
+  const [trip, setTrip] = useState<number | null>(null)
+  const [fetching, setFetching] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const seenKey = deviceKey + '.trips'
+  useEffect(() => {
+    if (through && (total > (passport?.trips ?? 0) || !passport?.through)) {
+      void save({
+        type: 'passport',
+        id: '943d794a-ad9f-4e5c-9cdd-ddc96fbe371e',
+        version: passport?.version ?? 0,
+        date: new Date().toISOString(),
+        trips: total,
+        through,
+      }).catch(() => {
+        // A simultaneous update on the paired device will deliver its version.
+      })
+    }
+  }, [total, passport?.version, through?.date, through?.id])
   const [motion, setMotion] = useState(() =>
     localStorage.getItem('sorries.motion')
       ? localStorage.getItem('sorries.motion') === 'true'
       : !matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
+  const [touring, setTouring] = useState(false)
+  const stopTour = () => setTouring(false)
+  const toggleMotion = () => {
+    stopTour()
+    localStorage.setItem('sorries.motion', String(!motion))
+    setMotion(!motion)
+  }
   const [now, setNow] = useState(Date.now)
   const [light, setLight] = useState<Light>(() => {
     const value = localStorage.getItem('roys.light')
@@ -184,8 +240,11 @@ function App() {
   })
   const hours = new Date(now + 330 * 60_000).getUTCHours()
   const night = light === 'auto' ? hours < 6 || hours >= 18 : light === 'night'
-  const count = plantsAfter(entries)
-  const rewards = useRewards(progress, now)
+  const seen = Number(localStorage.getItem(seenKey) || 0)
+  const points = dateCounter(bonus, motion ? seen : total)
+  const upcoming = place(total)
+  const nextBonus = (bonus % 5) + 1
+  const rewards = useRewards(progress, now, total)
   const [limitMessage, setLimitMessage] = useState('')
   useEffect(() => {
     if (!limitMessage) return
@@ -197,19 +256,89 @@ function App() {
     setPanel({ kind: 'Achievements' })
   }
   const [view, setView] = useState<'Home' | 'Logs' | 'Wants'>('Home')
+  const menu = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const nav = menu.current!
+    const current = nav.querySelector<HTMLButtonElement>('[aria-current]')!
+    const measure = () => {
+      nav.style.setProperty('--tab-left', current.offsetLeft + 'px')
+      nav.style.setProperty('--tab-width', current.offsetWidth + 'px')
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(nav)
+    observer.observe(current)
+    return () => observer.disconnect()
+  }, [view])
   const journal = view !== 'Home'
   const [wantVersion, resetWants] = useState(0)
   const [watching, setWatching] = useState(false)
   useEffect(() => {
-    if (!watching) return
+    if (!watching && !touring) return
     const exit = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setWatching(false)
+      if (e.key === 'Escape') {
+        setWatching(false)
+        stopTour()
+      }
     }
     window.addEventListener('keydown', exit)
     return () => window.removeEventListener('keydown', exit)
-  }, [watching])
+  }, [watching, touring])
   const [panel, setPanel] = useState<Panel | null>(null)
   const close = () => setPanel(null)
+  const openAlbum = () => {
+    setFetching(false)
+    setPanel({ kind: 'Our days together' })
+  }
+  const reactions = useReactions(
+    moods,
+    touring || fetching || busy || journal || !!panel || trip !== null || !progress,
+  )
+  const { pair } = reactions
+  useEffect(() => {
+    if (
+      !progress ||
+      touring ||
+      watching ||
+      fetching ||
+      journal ||
+      panel ||
+      busy ||
+      trip !== null ||
+      reactions.token
+    )
+      return
+    if (seen >= total) return
+    if (!motion) {
+      localStorage.setItem(seenKey, String(total))
+      return
+    }
+    // Allow the save to settle before playing a newly unlocked date.
+    const timer = setTimeout(() => setTrip(total - 1), 2250)
+    return () => clearTimeout(timer)
+  }, [
+    progress,
+    touring,
+    watching,
+    fetching,
+    journal,
+    panel,
+    busy,
+    trip,
+    reactions.token,
+    seen,
+    total,
+    motion,
+  ])
+  const home = () => {
+    if (trip !== null && trip < total)
+      localStorage.setItem(
+        seenKey,
+        String(Math.max(trip + 1, Number(localStorage.getItem(seenKey) || 0))),
+      )
+    setLimitMessage('')
+    setTrip(null)
+  }
   const add = () => setPanel({ kind: 'Log a day' })
   const show = (entry: Reflection) => setPanel({ kind: 'Entry details', entry })
   useEffect(() => {
@@ -222,7 +351,7 @@ function App() {
     }
   }, [])
   useEffect(() => {
-    document.title = 'The Roys · ' + view
+    document.title = 'Our little garden · ' + view
   }, [view])
   const navigate = (next: typeof view) => {
     setView(next)
@@ -231,20 +360,40 @@ function App() {
     <div
       className={
         'app' +
-        (motion ? '' : ' still') +
+        (night ? ' evening' : '') +
+        (motion || touring ? '' : ' still') +
         (journal ? ' reading' : '') +
-        (watching ? ' watching' : '')
+        (watching ? ' watching' : '') +
+        (touring ? ' touring' : '')
       }
     >
       <Room
+        {...reactions}
+        onBusy={setBusy}
+        bonus={bonus}
+        counter={points}
+        gallery={
+          !watching && !touring && !fetching && !journal && trip === null
+            ? () => setFetching(true)
+            : undefined
+        }
+        fetching={fetching}
+        opened={openAlbum}
         count={count}
-        entries={entries}
         loaded={progress !== null}
-        motion={motion}
-        paused={journal || !!panel}
+        motion={motion || touring}
+        paused={journal || !!panel || trip !== null}
         night={night}
         rewards={rewards.active}
+        touring={touring}
+        stopTour={stopTour}
+        changeLight={() => setPanel({ kind: 'Room lighting' })}
       />
+      {trip !== null && (
+        <Suspense fallback={null}>
+          <Trip index={trip} close={home} preview={trip >= total} night={night} />
+        </Suspense>
+      )}
       {watching && (
         <button
           autoFocus
@@ -254,11 +403,29 @@ function App() {
         />
       )}
       <header>
-        <button className="brand glass" onClick={() => navigate('Home')}>
-          <img src="/home/heart.webp" alt="" />
-          The Roys
-        </button>
-        <nav className="glass">
+        <div className="tour-tools glass">
+          <button
+            className="tour-start"
+            onClick={() => {
+              if (touring) return stopTour()
+              if (journal) navigate('Home')
+              setFetching(false)
+              setTouring(true)
+            }}
+          >
+            {touring ? <X /> : <Play fill="currentColor" />}
+            {touring ? 'End tour' : 'Room tour'}
+          </button>
+          <button
+            className="motion-toggle"
+            aria-label={motion ? 'Pause animations' : 'Play animations'}
+            title={motion ? 'Pause animations' : 'Play animations'}
+            onClick={toggleMotion}
+          >
+            {motion ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+          </button>
+        </div>
+        <nav ref={menu} className="glass">
           <button aria-current={!journal ? 'page' : undefined} onClick={() => navigate('Home')}>
             <House />
             Home
@@ -299,7 +466,7 @@ function App() {
         </div>
       </header>
       {journal && (
-        <main key={view}>
+        <main key={view} className={view.toLowerCase()}>
           {view === 'Wants' ? (
             <Wants
               key={wantVersion}
@@ -316,12 +483,12 @@ function App() {
           )}
         </main>
       )}
-      {limitMessage && !journal && !panel && !watching && (
+      {limitMessage && !reactions.token && !journal && !panel && !watching && (
         <div role="status" className="award-toast glass">
           {limitMessage}
         </div>
       )}
-      {rewards.notice && !limitMessage && !panel && !watching && (
+      {rewards.notice && !journal && !reactions.token && !limitMessage && !panel && !watching && (
         <button className="award-toast glass" onClick={awards}>
           <Trophy size={18} />
           {rewards.notice}
@@ -337,12 +504,18 @@ function App() {
         {!journal && (
           <button
             className="progress glass"
-            aria-label={'Our growth, ' + count + ' of 16 plants'}
+            aria-label={'Our growth, ' + count + ' of 16 plants, ' + points + ' bonus days'}
             onClick={() => setPanel({ kind: 'Our growth' })}
           >
-            <img src="/home/sprout.webp" alt="" />
+            <Sprout />
             <span aria-live="polite">
-              {count} / {capacity} plants
+              {count} / {capacity}
+              <span className="plant-label"> plants</span>
+              {(bonus > 0 || total > 0) && (
+                <span key={points} className="bonus">
+                  +{points}
+                </span>
+              )}
             </span>
           </button>
         )}
@@ -364,10 +537,47 @@ function App() {
             {night ? <Moon /> : <Sun />}
           </button>
         )}
+        {!journal && !watching && !touring && !fetching && (
+          <div className="feeling-dock glass">
+            {(['her', 'him'] as const).map((person) => {
+              const [icon, label] = feelings[pair[person]]
+              const name = person === 'her' ? 'Her' : 'Him'
+              return (
+                <button
+                  key={person}
+                  aria-label={name + ' mood, ' + label}
+                  title={label}
+                  onClick={() => setPanel({ kind: person === 'her' ? 'Her mood' : 'His mood' })}
+                >
+                  {pair[person] !== 'idle' && <span>{icon}</span>}
+                  {person === 'her' ? 'Her' : 'His'} mood
+                </button>
+              )
+            })}
+          </div>
+        )}
       </footer>
       {panel && (
         <Dialog key={panel.kind} label={panel.kind} close={close}>
-          {panel.kind === 'Add a want' ? (
+          {panel.kind === 'Our days together' ? (
+            <Suspense fallback={<p>Opening album…</p>}>
+              <Gallery
+                total={total}
+                points={points}
+                play={(i) => {
+                  close()
+                  setTrip(i)
+                }}
+              />
+            </Suspense>
+          ) : panel.kind === 'Her mood' || panel.kind === 'His mood' ? (
+            <Feelings
+              person={panel.kind === 'Her mood' ? 'her' : 'him'}
+              selected={panel.kind === 'Her mood' ? pair.her : pair.him}
+              current={moods.find((m) => m.person === (panel.kind === 'Her mood' ? 'her' : 'him'))}
+              close={() => setPanel((previous) => (previous === panel ? null : previous))}
+            />
+          ) : panel.kind === 'Add a want' ? (
             <WantForm
               editing={panel.editing}
               suggestion={panel.suggestion}
@@ -420,14 +630,33 @@ function App() {
               <h2>
                 {count} of {capacity} plants
               </h2>
+              <button
+                className="pill glass"
+                onClick={() => {
+                  close()
+                  setFetching(true)
+                }}
+              >
+                {points === 5
+                  ? 'Date unlocked · ' + place(total - 1)
+                  : '+' + points + ' / 5 · ' + upcoming}
+              </button>
               <div className="milestones">
-                {Array.from({ length: capacity }, (_, i) => (
-                  <Sprout size={20} className={i < count ? 'lit' : ''} key={i} />
+                {layout(false).slots.map(({ plant }, i) => (
+                  <svg
+                    key={plant}
+                    preserveAspectRatio="none"
+                    viewBox={crops[plant].join(' ')}
+                    className={i < count ? 'lit' : ''}
+                  >
+                    <title>{species[plant] + (i < count ? '' : ' · growing back')}</title>
+                    <image href="/home/pots.webp" width="1254" height="1254" />
+                  </svg>
                 ))}
               </div>
               <p>
-                Our home starts with 16 plants. Each happy entry grows one back. A bad entry takes
-                away up to five. At either limit, you can still save your day.
+                A happy day grows one plant back. A neutral day takes one away. A bad day takes away
+                up to five. When the shelves are full, every five extra happy days unlock a date.
               </p>
               <button
                 className="primary"
@@ -440,14 +669,7 @@ function App() {
                 Just watch
               </button>
               <p>Tap anywhere to bring the controls back.</p>
-              <button
-                className="pill glass"
-                aria-pressed={motion}
-                onClick={() => {
-                  localStorage.setItem('sorries.motion', String(!motion))
-                  setMotion(!motion)
-                }}
-              >
+              <button className="pill glass" aria-pressed={motion} onClick={toggleMotion}>
                 Animations {motion ? 'on' : 'off'}
               </button>
             </div>
@@ -459,13 +681,16 @@ function App() {
             />
           ) : (
             <ReflectionForm
+              full={count === capacity}
               existing={panel.kind === 'Edit entry' ? panel.entry : undefined}
               done={(entry) => {
                 if (panel.kind === 'Log a day') {
                   setLimitMessage(
                     entry.mood === 'happy' && count === capacity
-                      ? 'Day saved. All 16 plants are here.'
-                      : entry.mood === 'bad' && count === 0
+                      ? nextBonus === 5
+                        ? '+' + nextBonus + ' · ' + upcoming + ' for two'
+                        : '+' + nextBonus + ' · ' + (5 - nextBonus) + ' more until ' + upcoming
+                      : entry.mood !== 'happy' && count === 0
                         ? 'Day saved. No plants left to remove.'
                         : '',
                   )

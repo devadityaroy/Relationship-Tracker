@@ -26,3 +26,6 @@ coverage/
 # Secrets and certificates
 *.pem
 *.key
+
+# Separate local import, including its private database
+/Couple game/

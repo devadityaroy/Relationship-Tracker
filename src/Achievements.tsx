@@ -1,5 +1,20 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  Feather,
+  BookOpen,
+  Mail,
+  Newspaper,
+  BookHeart,
+  BookMarked,
+  CalendarHeart,
+  LibraryBig,
+  CarFront,
+  Images,
+  Utensils,
+  Globe,
+  HeartHandshake,
+  BookCopy,
+  Plane,
   Crown,
   Heart,
   Lightbulb,
@@ -11,8 +26,30 @@ import {
   Trophy,
   Check,
 } from 'lucide-react'
-import { milestones, type ProgressRecord, type Reward } from './rewards'
+import { crops } from './pots'
+import { collection, milestones, type ProgressRecord, type Reward } from './rewards'
 
+const medals = [
+  Feather,
+  BookOpen,
+  Mail,
+  Newspaper,
+  BookHeart,
+  BookMarked,
+  CalendarHeart,
+  LibraryBig,
+  CarFront,
+  Images,
+  Utensils,
+  Globe,
+  HeartHandshake,
+  BookCopy,
+  Plane,
+]
+function Keepsake({ id }: { id: string }) {
+  const Icon = medals[Number(id.split('-')[1])]
+  return <Icon className="keepsake" strokeWidth={1.45} aria-hidden />
+}
 const icons = {
   lights: Lightbulb,
   wings: Sparkles,
@@ -23,18 +60,20 @@ const icons = {
   aurora: Crown,
 }
 
-export function useRewards(progress: ProgressRecord | null, now: number) {
+export function useRewards(progress: ProgressRecord | null, now: number, trips: number) {
   const items = progress ? milestones(progress, now) : []
+  const stamps = collection(progress?.logs ?? 0, trips)
   const earned = items.filter((item) => item.unlocked)
   const [chosen, choose] = useState(() => localStorage.getItem('roys.effects')?.split(',') ?? [])
   const active = earned.filter((item) => chosen.includes(item.id)).map((item) => item.id)
   const [notice, setNotice] = useState('')
+  const score = earned.length + stamps.filter((a) => a.unlocked).length
   const last = useRef<number | null>(null)
   useEffect(() => {
     if (!progress) return
-    if (last.current !== null && earned.length > last.current) setNotice('New reward unlocked')
-    last.current = earned.length
-  }, [earned.length, progress])
+    if (last.current !== null && score > last.current) setNotice('New reward unlocked')
+    last.current = score
+  }, [score, progress])
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(() => setNotice(''), 5200)
@@ -45,7 +84,16 @@ export function useRewards(progress: ProgressRecord | null, now: number) {
     localStorage.setItem('roys.effects', next.join(','))
     choose(next)
   }
-  return { items, earned, active, toggle, notice, acknowledge: () => setNotice('') }
+  return {
+    items,
+    earned,
+    stamps,
+    score,
+    active,
+    toggle,
+    notice,
+    acknowledge: () => setNotice(''),
+  }
 }
 export function Achievements({ state }: { state: ReturnType<typeof useRewards> }) {
   return (
@@ -57,7 +105,8 @@ export function Achievements({ state }: { state: ReturnType<typeof useRewards> }
       ) : (
         <>
           <p className="sub">
-            {state.earned.length} of {state.items.length} rewards unlocked together
+            {state.score} of {state.items.length + state.stamps.length} achievements unlocked
+            together
           </p>
           <div className="award-list">
             {state.items.map((a, i) => {
@@ -97,10 +146,66 @@ export function Achievements({ state }: { state: ReturnType<typeof useRewards> }
             })}
           </div>
           <p>
-            Only a new entry restarts quiet time. Edits and deletions don’t affect it. Both of
-            you keep earned rewards.
+            Only a new entry restarts quiet time. Edits and deletions don’t affect it. Both of you
+            keep earned rewards.
           </p>
           <small>Choose which effects to show on this device.</small>
+          {['Garden collection', 'Date stamps', 'Keepsakes'].map((name, i) => (
+            <section className="stamp-page" key={name}>
+              <h3>{name}</h3>
+              <p>
+                {i === 2
+                  ? 'Little mementos for the pages you fill and places you go.'
+                  : i
+                    ? 'Each date leaves a stamp in your album.'
+                    : 'Keep a little illustration for every journal milestone.'}
+              </p>
+              <div>
+                {state.stamps
+                  .filter((s) =>
+                    i === 2 ? s.id.startsWith('keepsake-') : i ? s.cell >= 0 : s.plant >= 0,
+                  )
+                  .map((s) => (
+                    <div key={s.id} className={'stamp' + (s.unlocked ? ' earned' : '')}>
+                      {i === 2 ? (
+                        <Keepsake id={s.id} />
+                      ) : s.plant >= 0 ? (
+                        <svg
+                          preserveAspectRatio="none"
+                          viewBox={crops[s.plant].join(' ')}
+                          aria-hidden
+                        >
+                          <image href="/home/pots.webp" width="1254" height="1254" />
+                        </svg>
+                      ) : (
+                        <svg
+                          preserveAspectRatio="none"
+                          viewBox={[
+                            (s.cell % 3) * 512 + 2,
+                            Math.floor((s.cell % 6) / 3) * 512 + 2,
+                            508,
+                            508,
+                          ].join(' ')}
+                          aria-hidden
+                        >
+                          <image
+                            href={s.cell < 6 ? '/home/trips.webp' : '/home/dates.webp'}
+                            width="1536"
+                            height="1024"
+                          />
+                        </svg>
+                      )}
+                      <span>{s.title}</span>
+                      <small>
+                        {s.unlocked
+                          ? '✓ Earned'
+                          : Math.min(s.value, s.goal) + ' / ' + s.goal + ' ' + s.unit}
+                      </small>
+                    </div>
+                  ))}
+              </div>
+            </section>
+          ))}
         </>
       )}
     </div>
@@ -131,28 +236,6 @@ export function Effects({ active }: { active: Reward[] }) {
             }}
           />
         ))}
-      {active.includes('wings') && (
-        <div className="butterflies azure">
-          <i />
-          <i />
-        </div>
-      )}
-      {active.includes('lights') && (
-        <div className="festoon">
-          {Array.from({ length: 29 }, (_, i) => (
-            <i
-              key={i}
-              style={
-                {
-                  left: (i / 28) * 100 + '%',
-                  top: Math.abs(Math.sin((i * Math.PI) / 14)) * 100 + '%',
-                  animationDelay: -i * 0.46 + 's',
-                } as CSSProperties
-              }
-            />
-          ))}
-        </div>
-      )}
       {active.includes('glow') &&
         [14, 29, 73, 86].map((x, i) => (
           <div

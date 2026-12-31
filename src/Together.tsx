@@ -629,7 +629,7 @@ export function CyclePanel({
               <ChevronRight />
             </button>
           </div>
-          <div className="calendar">
+          <div key={month} className="calendar">
             {'SMTWTFS'.split('').map((d, i) => (
               <small key={i}>{d}</small>
             ))}

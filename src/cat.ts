@@ -98,7 +98,7 @@ const actions = [
   'sniff',
   'groom',
 ] as const
-const durations = [3, 3.5, 1.2, 3, 4, 2.3, 5, 2.5, 1.7, 3, 2.6, 4]
+const durations = [1.2, 2.1, 1.2, 3, 4, 2.3, 5, 2.5, 1.7, 3, 2.6, 4]
 const stops = [157, 157, 28, 28, -152, -214, -91, 46, 171, 171, 114, -48]
 export function cat(parent: Parent) {
   const { root, body, chest, bib, rump, head, ears, bow, eyes, closed, tongue, legs, tail } =
@@ -115,6 +115,7 @@ export function cat(parent: Parent) {
     yaw = -0.7,
     oldYaw = yaw,
     phase = 0
+  let waiting = 0
   function go(dest: number) {
     oldYaw = yaw
     from = x
@@ -127,18 +128,24 @@ export function cat(parent: Parent) {
   }
   return {
     call(offset: number) {
+      if (waiting) return
       index = 7
       go(Math.min(216, Math.max(-216, offset)))
     },
-    draw(room: Layout, t: number, dt: number, aspect: number, accessory: boolean) {
+    draw(room: Layout, t: number, dt: number, accessory: boolean, clearAisle: number) {
+      if (clearAisle && waiting !== clearAisle) {
+        index = 7
+        go(clearAisle > 0 ? (room.width === 852 ? 201 : 416) : room.width === 852 ? -233 : -172)
+      }
+      waiting = clearAisle
       elapsed += dt
-      if (elapsed >= duration + durations[index]) {
+      if (!waiting && elapsed >= duration + durations[index]) {
         index = (index + 1) % actions.length
         go(stops[index])
       }
       const action = actions[index]
       const u = duration ? clamp(elapsed / duration) : 1
-      const time = Math.max(0, elapsed - duration) / durations[index]
+      const time = Math.min(waiting ? 0.5 : 1, Math.max(0, elapsed - duration) / durations[index])
       const amount = pulse(time, 0, 0.24, 0.73, 1)
       const pose = (name: string) => (action === name ? amount : 0)
       const pace = pulse(u, 0, 0.25, 0.8, 1)
@@ -173,9 +180,13 @@ export function cat(parent: Parent) {
       const back =
         49 - sit * 21 + stretch * 9 - nap * 22 - gather * 18 + pace * 3 * Math.sin(phase * 2 + 0.8)
       const size = room.width === 852 ? 0.78 : 0.94
-      const y = room.floor + 30 + Math.sin(x / 76) * 10
-      root.position.set(room.center + x * size * aspect, -y + 45 * pounce, 580)
-      root.scale.set(size * aspect, size, size)
+      const y = (room.width === 852 ? 1198 : 895) + Math.sin(x / 76) * 10
+      root.position.set(
+        room.center + x * size - (room.width === 852 ? 0 : 134),
+        -y + 45 * pounce,
+        580,
+      )
+      root.scale.set(size, size, size)
       root.rotation.x = 0.16
       body.rotation.y = yaw
       chest.position.y = (front + back) / 2 + 2
@@ -226,13 +237,9 @@ export function cat(parent: Parent) {
       ball.visible = action === 'play' || action === 'pounce' || action === 'chase'
       const show = action === 'play' ? smooth((1 - time) * 5) : smooth(elapsed * 3)
       const roll = action === 'play' ? Math.sin(time * 6 * pi) * 12 : Math.abs(to - x) * 0.58
-      ball.position.set(
-        root.position.x + sign * (85 + roll) * size * aspect,
-        -y + 9 + tap * 13,
-        610,
-      )
+      ball.position.set(root.position.x + sign * (85 + roll) * size, -y + 9 + tap * 13, 610)
       ball.rotation.z = -x / 14 - roll * 0.1
-      ball.scale.set(size * show * aspect, size * show, size * show)
+      ball.scale.set(size * show, size * show, size * show)
       return { x: root.position.x, y, size }
     },
   }

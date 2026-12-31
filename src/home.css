@@ -70,7 +70,7 @@
 .filter-sheet.glass,
 .no-results.glass {
   border-radius: 22px;
-  background: #fff6e9;
+  background: #fffdf8;
   border: 1px solid #edcdaf;
   padding: 16px;
   box-shadow: 0 3px 6px #8448231f;
@@ -93,8 +93,8 @@
   gap: 0;
   grid-template-rows: 19px 21px;
   padding: 4px 0;
-  background: #ffebd3;
-  border: 1px solid #f4d8bf;
+  background: #f3eee4;
+  border: 1px solid #e6ddcf;
   border-radius: 11px;
 }
 .dates-grid button[aria-current] {
@@ -104,7 +104,7 @@
   outline: 2px solid coral;
 }
 .dates-grid button:hover {
-  background: #ffdec2;
+  background: #e9decf;
 }
 .dates-grid button span {
   display: flex;
@@ -118,7 +118,7 @@ details {
 }
 summary {
   cursor: pointer;
-  font-weight: 900;
+  font-weight: 600;
 }
 .search-field {
   display: flex;
@@ -140,7 +140,7 @@ summary {
 .result-count select {
   width: auto;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 580;
 }
 .mood-filter {
   margin: 16px 0;
@@ -254,7 +254,7 @@ summary {
 .switcher,
 .want-tools .switcher,
 .forecast-grid > div {
-  background: #f9dcc5;
+  background: #e9ded1;
   border-color: #edcba8;
 }
 .together .switcher button[aria-pressed='true'],
@@ -455,15 +455,8 @@ input.want-search.glass,
   nav button:not(:last-child) svg {
     display: none;
   }
-  header .brand {
-    font-size: 1.1em;
-    padding: 0 0.6em;
-  }
 }
 @media (orientation: landscape) and (max-width: 625px) {
-  header .brand {
-    display: none;
-  }
   nav {
     left: 0;
     translate: 0;
@@ -505,7 +498,7 @@ h2,
 h3,
 .primary,
 nav button[aria-current] {
-  font-weight: 900;
+  font-weight: 600;
 }
 @media (min-width: 921px) {
   nav {
@@ -526,9 +519,6 @@ nav button[aria-current] {
 @media (max-width: 350px) {
   header nav button {
     font-size: 13px;
-  }
-  header .brand {
-    font-size: 18px;
   }
 }
 
@@ -560,7 +550,7 @@ nav button[aria-current] {
   padding: 0.68em 1em;
   font-size: clamp(14px, 1.12vw, 19px);
   gap: 0.45em;
-  font-weight: 800;
+  font-weight: 580;
 }
 @media (max-width: 660px) {
   .skip-animation {
@@ -590,4 +580,34 @@ nav button[aria-current] {
   background: #a9dfd7;
   border-color: #2f7f78;
   color: #144a45;
+}
+
+.overcast {
+  color: #677b78;
+  fill: #c5d8d4;
+}
+.moods button {
+  flex-direction: column;
+  gap: 5px;
+  font-size: clamp(13px, 3.5vw, 16px);
+  min-width: 0;
+}
+.moods {
+  gap: clamp(5px, 1.5vw, 10px);
+}
+.moods small {
+  font-size: clamp(11px, 3vw, 13px);
+}
+.dates-grid span:has(svg:nth-child(3)) svg {
+  width: min(2.6vw, 13px);
+}
+@media (max-width: 580px) {
+  .results .mood-filter {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .moods button svg {
+    width: 25px;
+    height: 25px;
+  }
 }

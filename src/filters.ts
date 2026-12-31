@@ -40,7 +40,7 @@ export function filterEntries(entries: Reflection[], query: ReturnType<typeof fi
       query.duration === 'Not recorded'
         ? !!r.duration
         : query.duration === 'Resolved'
-          ? r.mood === 'happy' || !r.duration || r.duration === 'Still working on it'
+          ? (r.mood ?? 'bad') !== 'bad' || !r.duration || r.duration === 'Still working on it'
           : query.duration && query.duration !== r.duration
     )
       return false

@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   Sun,
   CloudRain,
+  Cloud,
   Search,
   Download,
   BookOpen,
@@ -19,7 +20,7 @@ import {
 } from 'lucide-react'
 import { blank, save, getPhoto, type Period, type Reflection } from './store'
 import { categories, fields, filters, filterEntries, shortDate, istDate, entryDay } from './filters'
-import { moodName, happyTags, badTags, type Mood } from './days'
+import { moodName, happyTags, neutralTags, badTags, type Mood } from './days'
 
 const times = [
   'Still working on it',
@@ -41,7 +42,21 @@ const happyQuestions = [
   ['repair', 'What are you grateful for?', 'Something you appreciated about each other…'],
   ['lesson', 'What would you love to do again?', 'An idea for another day…'],
 ] as const
+const neutralQuestions = [
+  ['reason', 'What filled your day?', 'A small detail from an ordinary day…'],
+  ['cause', 'How did you feel about it?', 'Somewhere in the middle, or a little of both?'],
+  ['duration', 'How long did it feel that way?', 'Select a time'],
+  ['repair', 'What would have felt nice?', 'Quiet company, a little space, a hug…'],
+  ['lesson', 'What would you like tomorrow?', 'One small thing to look forward to…'],
+] as const
+function prompts(mood?: Mood) {
+  if (mood === 'neutral')
+    return { tags: neutralTags, durations: happyTimes, fields: neutralQuestions }
+  if (mood === 'happy') return { tags: happyTags, durations: happyTimes, fields: happyQuestions }
+  return { tags: badTags, durations: times, fields: questions }
+}
 function MoodIcon({ mood }: { mood?: Mood }) {
+  if (mood === 'neutral') return <Cloud className="overcast" aria-hidden />
   return mood === 'happy' ? (
     <Sun className="sunny" aria-hidden />
   ) : (
@@ -89,9 +104,11 @@ function Tags({
 
 export function ReflectionForm({
   existing,
+  full = false,
   done,
 }: {
   existing?: Reflection
+  full?: boolean
   done: (entry: Reflection) => void
 }) {
   const [draft, setDraft] = useState<Reflection>(() =>
@@ -99,8 +116,7 @@ export function ReflectionForm({
   )
   const [day, setDay] = useState(() => entryDay(draft))
   const today = istDate(new Date().toISOString())
-  const happy = draft.mood === 'happy'
-  const choices = happy ? happyTags : badTags
+  const form = prompts(draft.mood)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   async function submit(e: FormEvent) {
@@ -131,7 +147,7 @@ export function ReflectionForm({
         />
       </label>
       <div className="moods">
-        {(['happy', 'bad'] as const).map((mood) => (
+        {(['happy', 'neutral', 'bad'] as const).map((mood) => (
           <button
             key={mood}
             type="button"
@@ -139,8 +155,7 @@ export function ReflectionForm({
             disabled={pending}
             onClick={() => {
               if (mood === draft.mood) return
-              const tags = mood === 'happy' ? happyTags : badTags
-              const durations = mood === 'happy' ? happyTimes : times
+              const { tags, durations } = prompts(mood)
               setDraft({
                 ...draft,
                 mood,
@@ -152,7 +167,15 @@ export function ReflectionForm({
             <MoodIcon mood={mood} />
             <span>
               {moodName(mood)}
-              <small>{mood === 'happy' ? '+1 plant' : '−5 plants'}</small>
+              <small>
+                {mood === 'happy'
+                  ? full && !existing
+                    ? '+1 bonus day'
+                    : '+1 plant'
+                  : mood === 'neutral'
+                    ? '−1 plant'
+                    : '−5 plants'}
+              </small>
             </span>
           </button>
         ))}
@@ -160,7 +183,7 @@ export function ReflectionForm({
       {draft.mood && (
         <>
           <fieldset disabled={pending}>
-            {(happy ? happyQuestions : questions).map(([key, label, placeholder], i) => {
+            {form.fields.map(([key, label, placeholder], i) => {
               const props = {
                 value: draft[key],
                 onChange: (e: React.ChangeEvent<HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -173,7 +196,7 @@ export function ReflectionForm({
                     {key === 'duration' ? (
                       <select {...props}>
                         <option value="">{placeholder}</option>
-                        {(happy ? happyTimes : times).map((t) => (
+                        {form.durations.map((t) => (
                           <option key={t}>{t}</option>
                         ))}
                       </select>
@@ -185,7 +208,7 @@ export function ReflectionForm({
                     <div className="category">
                       <strong>Tags</strong> <small>Choose any that fit</small>
                       <Tags
-                        options={choices}
+                        options={form.tags}
                         tags={draft.tags}
                         onChange={(tags) => setDraft({ ...draft, tags })}
                       />
@@ -214,7 +237,9 @@ function Duration({ time, mood }: { time: string; mood?: Mood }) {
     time && (
       <div className="duration">
         <Clock3 size={15} />
-        {mood === 'happy' || time === times[0] ? time : 'Resolved in ' + time.toLowerCase()}
+        {(mood ?? 'bad') !== 'bad' || time === times[0]
+          ? time
+          : 'Resolved in ' + time.toLowerCase()}
       </div>
     )
   )
@@ -286,7 +311,7 @@ function Month({
           <ChevronRight />
         </button>
       </div>
-      <div className="dates-grid">
+      <div key={month.getTime()} className="dates-grid">
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((name) => (
           <small key={name}>{name}</small>
         ))}
@@ -370,10 +395,10 @@ function LogSearch({
           </button>
         </div>
         <div className="mood-filter">
-          {(['', 'happy', 'bad'] as const).map((mood) => (
+          {(['', 'happy', 'neutral', 'bad'] as const).map((mood) => (
             <button key={mood} aria-pressed={query.mood === mood} onClick={() => change({ mood })}>
               {mood && <MoodIcon mood={mood} />}
-              {mood ? moodName(mood) + 's' : 'All'}
+              {mood ? moodName(mood) + (mood === 'neutral' ? '' : 's') : 'All'}
             </button>
           ))}
         </div>
@@ -487,7 +512,14 @@ function LogSearch({
               {!!r.tags.length && <Tags tags={r.tags} />}
               {r.lesson.trim() && (
                 <div className="excerpt">
-                  <b>{r.mood === 'happy' ? 'Again someday' : 'Next time'}</b> {r.lesson}
+                  <b>
+                    {r.mood === 'happy'
+                      ? 'Again someday'
+                      : r.mood === 'neutral'
+                        ? 'Tomorrow'
+                        : 'Next time'}
+                  </b>{' '}
+                  {r.lesson}
                 </div>
               )}
             </button>
@@ -573,16 +605,18 @@ export function Detail({
       <h2>{entry.reason.trim() || moodName(entry.mood)}</h2>
       <Duration time={entry.duration} mood={entry.mood} />
       {!!entry.tags.length && <Tags tags={entry.tags} />}
-      {(entry.mood === 'happy' ? happyQuestions : questions).slice(1).map(
-        ([key, label]) =>
-          key !== 'duration' &&
-          entry[key].trim() && (
-            <div className="answer" key={key}>
-              <strong>{label}</strong>
-              <p>{entry[key]}</p>
-            </div>
-          ),
-      )}
+      {prompts(entry.mood)
+        .fields.slice(1)
+        .map(
+          ([key, label]) =>
+            key !== 'duration' &&
+            entry[key].trim() && (
+              <div className="answer" key={key}>
+                <strong>{label}</strong>
+                <p>{entry[key]}</p>
+              </div>
+            ),
+        )}
       <div className="actions">
         <button onClick={edit}>
           <Pencil size={16} />

@@ -21,16 +21,11 @@ export const pushSubscriptionSchema = `CREATE TABLE IF NOT EXISTS sorries_push_s
 type Vapid = { publicKey: string; privateKey: string }
 type SubRow = { endpoint: string; client: string; p256dh: string; auth: string }
 
-const vercelHost = (
-  process.env.VERCEL_PROJECT_PRODUCTION_URL ||
-  process.env.VERCEL_URL ||
-  ''
-)
+const vercelHost = (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '')
   .replace(/^https?:\/\//, '')
   .replace(/\/$/, '')
 const subject =
-  process.env.VAPID_SUBJECT ||
-  (vercelHost ? `https://${vercelHost}` : 'mailto:admin@theroys.app')
+  process.env.VAPID_SUBJECT || (vercelHost ? `https://${vercelHost}` : 'mailto:admin@theroys.app')
 const envKeys: Vapid | null =
   process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY
     ? { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY }
@@ -112,7 +107,10 @@ export async function unsubscribePush(db: Connection, tree: string, body: unknow
     return true
   }
   if (id) {
-    await db.query('DELETE FROM sorries_push_subscriptions WHERE tree=$1 AND client=$2', [tree, id])
+    await db.query('DELETE FROM sorries_push_subscriptions WHERE tree=$1 AND client=$2', [
+      tree,
+      id,
+    ])
     return true
   }
   return false
@@ -127,16 +125,7 @@ type PushMeta = {
   deleting?: boolean
 }
 
-const actions = [
-  'added',
-  'updated',
-  'deleted',
-  'done',
-  'reopened',
-  'replied',
-  'hidden',
-  'shown',
-]
+const actions = ['added', 'updated', 'deleted', 'done', 'reopened', 'replied', 'hidden', 'shown']
 
 export function describeUpdate(meta: PushMeta) {
   const action = meta.deleting
@@ -146,6 +135,8 @@ export function describeUpdate(meta: PushMeta) {
       : meta.created
         ? 'added'
         : 'updated'
+  if (meta.collection === 'shared' && meta.kind === 'feeling')
+    return { title: 'The Roys', body: 'A little moment is waiting at home.' }
   const kind =
     meta.collection === 'shared'
       ? meta.kind === 'period' || meta.kind === 'want'
@@ -237,6 +228,12 @@ async function deliver(
 }
 
 export async function sendPushUpdate(db: Connection, tree: string, meta: PushMeta) {
+  // Automatic album bookkeeping and read receipts are silent.
+  if (
+    meta.collection === 'shared' &&
+    (meta.kind === 'passport' || (meta.kind === 'feeling' && meta.action === 'seen'))
+  )
+    return 0
   const { rows } = await db.query(
     'SELECT endpoint, client, p256dh, auth FROM sorries_push_subscriptions WHERE tree=$1',
     [tree],

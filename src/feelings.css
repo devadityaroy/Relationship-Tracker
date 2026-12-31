@@ -1,0 +1,23 @@
+.feeling-grid {
+  margin: 16px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.feeling-grid button {
+  background: #fff9f1;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  padding: 12px 6px;
+  gap: 8px;
+  font-weight: 500;
+}
+.feeling-grid button:hover,
+.feeling-dock button:hover {
+  background: #ffdfbd;
+}
+.feeling-grid button[aria-pressed='true'] {
+  background: #ffe1d3;
+  box-shadow: inset 0 0 0 2px coral;
+  color: var(--accent);
+}

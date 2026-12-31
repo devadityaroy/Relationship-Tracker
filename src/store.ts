@@ -2,6 +2,17 @@ import { categories } from './filters'
 import type { ProgressRecord } from './rewards'
 import { useEffect, useState } from 'react'
 
+export type Passport = Item & {
+  type: 'passport'
+  trips: number
+  through?: import('./days').Checkpoint
+}
+export type Feeling = Item & {
+  sender?: string
+  type: 'feeling'
+  person: import('./emotions').Person
+  mood: import('./emotions').Mood
+}
 type Item = { id: string; version: number; date: string }
 export type PeriodLog = Item & {
   type: 'period'
@@ -89,7 +100,7 @@ const auth = crypto.subtle
 
 // Only the browser receives the invite fragment. The API sees a distinct
 // lookup token and an authenticated, encrypted payload for each reflection.
-async function encrypt(entry: Reflection | Want | PeriodLog) {
+async function encrypt(entry: Reflection | Want | PeriodLog | Feeling | Passport) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const data = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: encode.encode(entry.id) },
@@ -119,7 +130,7 @@ export const deviceId = (() => {
 })()
 
 export async function save(
-  entry: Reflection | Want | PeriodLog,
+  entry: Reflection | Want | PeriodLog | Feeling | Passport,
   remove = false,
   action?: string,
 ) {
@@ -189,7 +200,7 @@ export async function getPhoto(end: number, signal: AbortSignal) {
   return response.blob()
 }
 export function useTree() {
-  const [shared, setShared] = useState<(Want | PeriodLog)[]>([])
+  const [shared, setShared] = useState<(Want | PeriodLog | Feeling | Passport)[]>([])
   const [entries, setEntries] = useState<Reflection[]>([])
   const [progress, setProgress] = useState<ProgressRecord | null>(null)
   const [periods, setPeriods] = useState<Period[]>([])
@@ -245,7 +256,7 @@ export function useTree() {
             } = JSON.parse(line)
             const [next, requests] = await Promise.all([
               Promise.all(rows.map(decrypt<Reflection>)),
-              Promise.all(shared.map(decrypt<Want | PeriodLog>)),
+              Promise.all(shared.map(decrypt<Want | PeriodLog | Feeling | Passport>)),
             ])
             if (signal.aborted) return
             setProgress({ ...stats, received: Date.now() })
@@ -285,6 +296,8 @@ export function useTree() {
     cycle,
     periods,
     progress,
+    passport: shared.find((s) => s.type === 'passport'),
+    moods: shared.filter((s) => s.type === 'feeling'),
     wants: shared.filter((s) => s.type === 'want'),
     menstrual: shared.filter((s) => s.type === 'period'),
   }

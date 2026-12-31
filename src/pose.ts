@@ -8,72 +8,29 @@ export function smooth(n: number) {
 export type Slot = Point & { size: number; plant: number }
 // Shelves in the two background plates have different proportions. Positions
 // are the contact point of the base, in the source artwork's coordinate space.
-const wide = [
-  [115, 635, 255],
-  [232, 620, 213],
-  [337, 587, 165],
-  [442, 546, 158],
-  [1295, 210, 112],
-  [1425, 210, 99],
-  [1550, 210, 103],
-  [1347, 358, 111],
-  [1491, 358, 123],
-  [1290, 502, 95],
-  [1418, 502, 109],
-  [1550, 502, 125],
-  [1195, 744, 238],
-  [1368, 693, 147],
-  [1535, 693, 158],
-  [456, 834, 211],
-]
-const tall = [
-  [83, 1037, 158],
-  [200, 1035, 140],
-  [193, 869, 72],
-  [291, 869, 70],
-  [191, 705, 79],
-  [294, 705, 76],
-  [665, 705, 84],
-  [192, 788, 71],
-  [294, 788, 72],
-  [664, 788, 69],
-  [764, 705, 82],
-  [767, 788, 73],
-  [774, 1041, 151],
-  [663, 870, 70],
-  [764, 870, 72],
-  [664, 1041, 144],
-]
-// Neighbouring pots are visited consecutively to avoid unnecessary crossings.
-const order = [0, 15, 12, 6, 5, 4, 1, 2, 3, 8, 7, 11, 10, 9, 14, 13]
+// Each pot is anchored at its base, including the trailing ivy.
+const sizes = [124, 119, 128, 114, 117, 110, 125, 118, 120, 116, 110, 131, 119, 130, 114, 117]
+const order = [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11, 15, 14, 13, 12]
 export function layout(mobile: boolean) {
+  const scale = mobile ? 852 / 909 : 1
   const slots: Slot[] = order.map((plant) => {
-    const [x, y, size] = (mobile ? tall : wide)[plant]
-    return { x, y, size, plant }
+    const column = plant % 4,
+      row = Math.floor(plant / 4)
+    const x = mobile ? [694, 753, 812, 871][column] : [1251, 1360, 1468, 1576][column]
+    const y = (mobile ? [630, 737, 841, 975] : [239, 397, 549, 698])[row]
+    return { x: x * scale, y: y * scale, size: sizes[plant] * (mobile ? 0.525 : 1), plant }
   })
   return {
     slots,
     width: mobile ? 852 : 1672,
-    height: mobile ? 1846 : 941,
-    center: mobile ? 432 : 823,
-    floor: mobile ? 1202 : 775,
-    scale: mobile ? 0.97 : 1,
+    height: mobile ? 1731 * scale : 941,
+    center: mobile ? 345 : 699,
+    floor: mobile ? 1116 : 861,
+    scale: mobile ? 0.73 : 1.04,
   }
 }
 export type Layout = ReturnType<typeof layout>
-export function visit(scene: Layout, slot: Slot) {
-  const side = Math.sign(slot.x - scene.center)
-  const mobile = scene.width === 852
-  const x =
-    !mobile && slot.plant === 4
-      ? 1286
-      : slot.x - side * scene.scale * (slot.y < 250 || (mobile && slot.y < 740) ? 85 : 133)
-  const y = mobile
-    ? 1190
-    : slot.y < 250
-      ? 694
-      : x > 1190 || x < 350
-        ? 846
-        : Math.max(784, slot.y + 13)
-  return { x, y }
+export function visit(scene: Layout, _slot: Slot) {
+  // One clear spot next to the shelves. Never cross the set to the table.
+  return { x: scene.width === 852 ? 554 : 1120, y: scene.floor }
 }
